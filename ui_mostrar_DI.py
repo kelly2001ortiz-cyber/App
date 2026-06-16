@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 ################################################################################
-## Form generated from reading UI file 'mostrar_DIhzLlJV.ui'
+## Form generated from reading UI file 'mostrar_DIZsFHdi.ui'
 ##
 ## Created by: Qt User Interface Compiler version 6.4.3
 ##
@@ -29,6 +29,8 @@ class Ui_mostrar_DI(object):
         sizePolicy.setVerticalStretch(0)
         sizePolicy.setHeightForWidth(mostrar_DI.sizePolicy().hasHeightForWidth())
         mostrar_DI.setSizePolicy(sizePolicy)
+        mostrar_DI.setMinimumSize(QSize(995, 627))
+        mostrar_DI.setMaximumSize(QSize(995, 627))
         self.groupBox_15 = QGroupBox(mostrar_DI)
         self.groupBox_15.setObjectName(u"groupBox_15")
         self.groupBox_15.setGeometry(QRect(10, 10, 371, 201))

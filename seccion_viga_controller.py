@@ -1,7 +1,7 @@
 # seccion_viga_controller.py
 
 from PySide6.QtCore import QObject, QEvent
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QComboBox, QMessageBox
 from validation_utils2 import (
     ErrorFloatingLabel,
     validar_en_tiempo_real,
@@ -31,6 +31,22 @@ class SeccionVigaController(QObject):  # <--- Ahora hereda de QObject
         self._conectar_senales()
         self.llenar_campos(datos_iniciales)
 
+    def _editor_para_campo(self, campo):
+        if isinstance(campo, QComboBox) and campo.isEditable():
+            return campo.lineEdit()
+        return campo
+
+    def _texto_de_campo(self, campo):
+        if isinstance(campo, QComboBox):
+            return campo.currentText()
+        return campo.text()
+
+    def _set_text_en_campo(self, campo, texto):
+        if isinstance(campo, QComboBox):
+            campo.setEditText(texto)
+        else:
+            campo.setText(texto)
+
     def _conectar_senales(self):
         try:
             self.ui.btn_calcular_viga.clicked.disconnect()
@@ -39,16 +55,17 @@ class SeccionVigaController(QObject):  # <--- Ahora hereda de QObject
         self.ui.btn_calcular_viga.clicked.connect(self.calcular)
 
         for campo in self.campos_a_validar:
+            editor = self._editor_para_campo(campo)
             try:
-                campo.textChanged.disconnect()
+                editor.textChanged.disconnect()
             except Exception:
                 pass
-            campo.textChanged.connect(lambda _, le=campo: self.on_modificacion(le))
+            editor.textChanged.connect(lambda _, le=campo: self.on_modificacion(le))
             try:
-                campo.editingFinished.disconnect()
+                editor.editingFinished.disconnect()
             except Exception:
                 pass
-            campo.editingFinished.connect(lambda le=campo: self._finalizar_edicion(le))
+            editor.editingFinished.connect(lambda le=campo: self._finalizar_edicion(le))
             campo.installEventFilter(self)  # <-- ¡Ya funciona!
 
     def _finalizar_edicion(self, line_edit):
@@ -68,37 +85,37 @@ class SeccionVigaController(QObject):  # <--- Ahora hereda de QObject
         return False
 
     def llenar_campos(self, datos):
-        self.ui.disenar_viga_nombre.setText(datos.get("disenar_viga_nombre", ""))
-        self.ui.disenar_viga_base.setText(datos.get("disenar_viga_base", ""))
-        self.ui.disenar_viga_altura.setText(datos.get("disenar_viga_altura", ""))
-        self.ui.disenar_viga_recubrimiento.setText(datos.get("disenar_viga_recubrimiento", ""))
-        self.ui.disenar_viga_varillas_inferior.setText(datos.get("disenar_viga_varillas_inferior", ""))
-        self.ui.disenar_viga_diametro_inferior.setText(datos.get("disenar_viga_diametro_inferior", ""))
-        self.ui.disenar_viga_varillas_superior.setText(datos.get("disenar_viga_varillas_superior", ""))
-        self.ui.disenar_viga_diametro_superior.setText(datos.get("disenar_viga_diametro_superior", ""))
-        self.ui.disenar_viga_diametro_transversal.setText(datos.get("disenar_viga_diametro_transversal", ""))
-        self.ui.disenar_viga_espaciamiento.setText(datos.get("disenar_viga_espaciamiento", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_nombre, datos.get("disenar_viga_nombre", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_base, datos.get("disenar_viga_base", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_altura, datos.get("disenar_viga_altura", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_recubrimiento, datos.get("disenar_viga_recubrimiento", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_varillas_inferior, datos.get("disenar_viga_varillas_inferior", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_diametro_inferior, datos.get("disenar_viga_diametro_inferior", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_varillas_superior, datos.get("disenar_viga_varillas_superior", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_diametro_superior, datos.get("disenar_viga_diametro_superior", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_diametro_transversal, datos.get("disenar_viga_diametro_transversal", ""))
+        self._set_text_en_campo(self.ui.disenar_viga_espaciamiento, datos.get("disenar_viga_espaciamiento", ""))
 
-    def on_modificacion(self, line_edit):
-        validar_en_tiempo_real(line_edit, self.campos_invalidos, self.error_label)
+    def on_modificacion(self, campo):
+        validar_en_tiempo_real(self._editor_para_campo(campo), self.campos_invalidos, self.error_label)
 
     def obtener_datos(self):
         return {
-            "disenar_viga_nombre": self.ui.disenar_viga_nombre.text(),
-            "disenar_viga_base": self.ui.disenar_viga_base.text(),
-            "disenar_viga_altura": self.ui.disenar_viga_altura.text(),
-            "disenar_viga_recubrimiento": self.ui.disenar_viga_recubrimiento.text(),
-            "disenar_viga_varillas_inferior": self.ui.disenar_viga_varillas_inferior.text(),
-            "disenar_viga_diametro_inferior": self.ui.disenar_viga_diametro_inferior.text(),
-            "disenar_viga_varillas_superior": self.ui.disenar_viga_varillas_superior.text(),
-            "disenar_viga_diametro_superior": self.ui.disenar_viga_diametro_superior.text(),
-            "disenar_viga_diametro_transversal": self.ui.disenar_viga_diametro_transversal.text(),
-            "disenar_viga_espaciamiento": self.ui.disenar_viga_espaciamiento.text(),
+            "disenar_viga_nombre": self._texto_de_campo(self.ui.disenar_viga_nombre),
+            "disenar_viga_base": self._texto_de_campo(self.ui.disenar_viga_base),
+            "disenar_viga_altura": self._texto_de_campo(self.ui.disenar_viga_altura),
+            "disenar_viga_recubrimiento": self._texto_de_campo(self.ui.disenar_viga_recubrimiento),
+            "disenar_viga_varillas_inferior": self._texto_de_campo(self.ui.disenar_viga_varillas_inferior),
+            "disenar_viga_diametro_inferior": self._texto_de_campo(self.ui.disenar_viga_diametro_inferior),
+            "disenar_viga_varillas_superior": self._texto_de_campo(self.ui.disenar_viga_varillas_superior),
+            "disenar_viga_diametro_superior": self._texto_de_campo(self.ui.disenar_viga_diametro_superior),
+            "disenar_viga_diametro_transversal": self._texto_de_campo(self.ui.disenar_viga_diametro_transversal),
+            "disenar_viga_espaciamiento": self._texto_de_campo(self.ui.disenar_viga_espaciamiento),
         }
 
     def validar_campos(self):
         for campo in self.campos_a_validar:
-            validar_en_tiempo_real(campo, self.campos_invalidos, self.error_label)
+            validar_en_tiempo_real(self._editor_para_campo(campo), self.campos_invalidos, self.error_label)
             if self.campos_invalidos[campo]:
                 campo.setFocus()
                 QMessageBox.warning(

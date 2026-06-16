@@ -413,5 +413,6 @@ class VentanaMostrarDI(QDialog):
             self._series, checks, etiquetas,
             titulo="Tabla de resultados Diagrama de Interacción",
             subheaders=("M", "P"),   # eje horizontal: Momento, eje vertical: Carga
-            parent=self
+            parent=self,
+            altura_fija=627
         ).exec()

@@ -8,12 +8,13 @@ from PySide6.QtGui import QGuiApplication
 
 class VentanaMostrarTabla(QDialog):
     def __init__(self, series: dict, checks: dict, etiquetas: dict,
-                 titulo: str = "Tabla de resultados", subheaders=("X", "Y"), parent=None):
+                 titulo: str = "Tabla de resultados", subheaders=("X", "Y"), parent=None, altura_fija=None):
         super().__init__(parent)
+        self.altura_fija = altura_fija
         self.setWindowTitle(titulo)
         # Un tamaño inicial mínimo; luego se fijará con _ajustar_y_bloquear_tamano()
-        self.resize(200, 500)
-
+        self.resize(200, 480)
+    
         layout = QVBoxLayout(self)
 
         # Determinar qué modelos están activos
@@ -99,6 +100,22 @@ class VentanaMostrarTabla(QDialog):
         # Ajusta y bloquea el tamaño en función de la tabla
         self._ajustar_y_bloquear_tamano()
 
+    def _centrar_en_pantalla(self):
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        geom = screen.availableGeometry()
+
+        ventana = self.frameGeometry()
+        ventana.moveCenter(geom.center())
+        self.move(ventana.topLeft())
+    
+    def _alinear_arriba_con_parent(self):
+        if self.parent() is None:
+            return
+
+        x = self.x()
+        y = self.parent().frameGeometry().top()
+        self.move(x, y)
+    
     def _ajustar_y_bloquear_tamano(self):
         """
         Calcula el ancho/alto necesario en función de:
@@ -153,16 +170,20 @@ class VentanaMostrarTabla(QDialog):
 
         # Límite por pantalla (90% del alto disponible)
         alto_max = int(geom.height() * 0.9)
-        alto_final = min(alto_total, alto_max)
+        if self.altura_fija is not None:
+            alto_final = self.altura_fija
+        else:
+            alto_final = min(alto_total, alto_max)
 
         # Si capamos por alto, dejar scroll vertical en la tabla
         self.tabla.setVerticalScrollBarPolicy(
             Qt.ScrollBarAsNeeded if alto_total > alto_final else Qt.ScrollBarAlwaysOff
         )
 
-        # Fijar tamaño (ya no se puede ni agrandar ni disminuir)
         self.setFixedSize(ancho_final, alto_final)
         self.setSizeGripEnabled(False)
+        self._centrar_en_pantalla()
+        self._alinear_arriba_con_parent()
 
     def copiar_todo(self):
         rows = self.tabla.rowCount()

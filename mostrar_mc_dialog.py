@@ -40,7 +40,7 @@ class VentanaMostrarParametrosMC(QDialog):
         tabla.setHorizontalHeaderLabels(headers)
 
         filas = [
-            ("Rigidez inicial, Ki (T-m/(1/m))", "rigidez_inicial"),
+            ("Rigidez inicial, Ki (T-m\u00b2)", "rigidez_inicial"),
             ("Curvatura de fluencia, φy (1/m)", ("punto_fluencia", "phi")),
             ("Momento de fluencia, My (T-m)", ("punto_fluencia", "M")),
             ("Curvatura máxima, φmax (1/m)", ("punto_maximo", "phi")),
@@ -206,7 +206,8 @@ class VentanaMostrarMC(QDialog):
             etiquetas,
             titulo="Tabla de resultados Momento–Curvatura",
             subheaders=("θ", "M"),
-            parent=self
+            parent=self,
+            altura_fija=625
         ).exec()
 
     def _checks_y_etiquetas(self):

@@ -123,7 +123,8 @@ class VentanaEsfuerzoAcero(QDialog):
             etiquetas,
             titulo="Tabla de resultados Esfuerzo–Deformación Acero",
             subheaders=("ε", "σ"),
-            parent=self
+            parent=self,
+            altura_fija=482
         ).exec()
 
     def mostrar_grafica_interactiva_acero(self):

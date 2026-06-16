@@ -452,124 +452,188 @@ def diagrama_MC(cover, core, As, tol, fc0, ec0, esp, Ec,
         np.array(phi_vals, dtype=float),
         np.array(c_vals, dtype=float),
     )
-    
-# ============================================================
-# PARAMETROS CARACTERISTICOS DE LA CURVA M-PHI
-# ============================================================
 
-def _limpiar_curva(phi, M):
-    phi = np.asarray(phi, dtype=float).ravel()
-    M = np.asarray(M, dtype=float).ravel()
-    mask = np.isfinite(phi) & np.isfinite(M)
-    phi, M = phi[mask], M[mask]
-    if len(phi) == 0:
-        raise ValueError("La curva momento-curvatura esta vacia.")
-    idx = np.argsort(phi)
-    phi, M = phi[idx], M[idx]
-    keep = np.r_[True, np.diff(phi) > max(1e-12, 1e-10 * np.ptp(phi))]
-    phi, M = phi[keep], M[keep]
+# PARAMETROS CARACTERISTICOS DE LA CURVA M-PHI
+
+FRACCION_KI_SECANTE = 0.60
+FRACCION_FALLA = 0.80
+FRACCION_ZONA_MAX_FALLA = 0.95
+FRACCION_KT_MAX = 0.02
+MIN_PUNTOS_CURVA = 4
+
+
+def _limpiar_curva(phi_raw, M_raw):
+    """Limpia la curva M-phi sin alterar su sentido físico."""
+    phi = np.asarray(phi_raw, dtype=float).ravel()
+    M = np.asarray(M_raw, dtype=float).ravel()
+
+    mask = np.isfinite(phi) & np.isfinite(M) & (phi >= 0)
+    phi = phi[mask]
+    M = M[mask]
+
+    if len(phi) < MIN_PUNTOS_CURVA:
+        raise ValueError("La curva momento-curvatura tiene pocos puntos validos.")
+
+    # Si la curva llega con momento dominante negativo, se trabaja con magnitud.
+    if np.nanmax(M) <= 0 or abs(np.nanmin(M)) > 1.05 * abs(np.nanmax(M)):
+        M = np.abs(M)
+
+    M = np.where(np.abs(M) < 1e-12, 0.0, M)
+    mask = M >= 0
+    phi = phi[mask]
+    M = M[mask]
+
+    if len(phi) < MIN_PUNTOS_CURVA:
+        raise ValueError("La curva momento-curvatura tiene pocos puntos validos despues de limpiar.")
+
+    # Mantiene el orden de calculo. Solo ordena si la curvatura retrocede.
+    if np.any(np.diff(phi) < -1e-12):
+        idx = np.argsort(phi)
+        phi = phi[idx]
+        M = M[idx]
+
+    # Curvaturas repetidas: conservar el ultimo valor leido/calculado.
+    phi_limpia = []
+    M_limpia = []
+    for phii, Mi in zip(phi, M):
+        if phi_limpia and abs(phii - phi_limpia[-1]) < 1e-14:
+            M_limpia[-1] = Mi
+        else:
+            phi_limpia.append(phii)
+            M_limpia.append(Mi)
+
+    phi = np.array(phi_limpia, dtype=float)
+    M = np.array(M_limpia, dtype=float)
+
+    if len(phi) < MIN_PUNTOS_CURVA:
+        raise ValueError("La curva momento-curvatura tiene pocos puntos validos despues de eliminar repetidos.")
+
     if phi[0] > 0:
-        phi, M = np.r_[0.0, phi], np.r_[0.0, M]
+        phi = np.insert(phi, 0, 0.0)
+        M = np.insert(M, 0, 0.0)
+
     return phi, M
 
 
-def _K_inicial(phi, M, min_pts=4, r2_min=0.999):
-    mejor = None
-    for i in range(max(2, min_pts), len(phi) + 1):
-        x, y = phi[:i], M[:i]
-        if np.any(np.diff(y) < 0):
-            break
-        den = np.dot(x, x)
-        if den <= 0:
-            break
-        K = np.dot(x, y) / den
-        yhat = K * x
-        ss_res = np.sum((y - yhat) ** 2)
-        ss_tot = np.sum((y - np.mean(y)) ** 2)
-        r2 = 1.0 if ss_tot <= 0 else 1.0 - ss_res / ss_tot
-        if K > 0 and r2 >= r2_min:
-            mejor = float(K)
-        else:
-            break
-    if mejor is not None:
-        return mejor
-    i = min(max(2, min_pts), len(phi))
-    return float(np.dot(phi[:i], M[:i]) / max(np.dot(phi[:i], phi[:i]), 1e-12))
+def _interp(phi, M, phi_obj):
+    phi = np.asarray(phi, dtype=float)
+    M = np.asarray(M, dtype=float)
+    if np.any(np.diff(phi) < 0):
+        idx = np.argsort(phi)
+        return float(np.interp(phi_obj, phi[idx], M[idx]))
+    return float(np.interp(phi_obj, phi, M))
 
 
-def _interp(x, y, xq):
-    return float(np.interp(float(xq), x, y))
+def _primer_cruce_ascendente_phi(phi, M, M_objetivo, idx_fin):
+    idx_fin = max(1, int(idx_fin))
+    for i in range(0, idx_fin):
+        if M[i] <= M_objetivo <= M[i + 1]:
+            if abs(M[i + 1] - M[i]) < 1e-14:
+                return float(phi[i + 1])
+            return float(phi[i] + (M_objetivo - M[i]) * (phi[i + 1] - phi[i]) / (M[i + 1] - M[i]))
+    j = int(np.argmin(np.abs(M[:idx_fin + 1] - M_objetivo)))
+    return float(phi[j])
 
 
-def _phi_por_M(phi, M, idx_max, M_obj):
-    for i in range(1, idx_max + 1):
-        if M[i] >= M_obj:
-            if abs(M[i] - M[i - 1]) < 1e-14:
-                return float(phi[i])
-            return float(phi[i - 1] + (M_obj - M[i - 1]) * (phi[i] - phi[i - 1]) / (M[i] - M[i - 1]))
-    return float(phi[idx_max])
-
-
-def _punto_degradacion(phi, M, idx_max, fraccion=0.80):
-    M_lim = fraccion * M[idx_max]
-    for i in range(idx_max + 1, len(M)):
-        if M[i] <= M_lim:
-            if i == idx_max + 1 or abs(M[i] - M[i - 1]) < 1e-14:
-                return float(phi[i]), float(M_lim), True
-            phi_f = phi[i - 1] + (M_lim - M[i - 1]) * (phi[i] - phi[i - 1]) / (M[i] - M[i - 1])
-            return float(phi_f), float(M_lim), True
-    return float(phi[-1]), float(M[-1]), False
+def _primer_cruce_descendente_phi(phi, M, M_objetivo, idx_inicio):
+    for i in range(int(idx_inicio), len(M) - 1):
+        if M[i] >= M_objetivo and M[i + 1] <= M_objetivo:
+            if abs(M[i + 1] - M[i]) < 1e-14:
+                return float(phi[i + 1]), True
+            return float(phi[i] + (M_objetivo - M[i]) * (phi[i + 1] - phi[i]) / (M[i + 1] - M[i])), True
+    return float(phi[-1]), False
 
 
 def _area_hasta(phi, M, phi_ref):
-    mask = phi < phi_ref
-    x = np.append(phi[mask], phi_ref)
-    y = np.append(M[mask], _interp(phi, M, phi_ref))
-    return float(np.trapz(y, x))
+    phi_area = []
+    M_area = []
+    for phii, Mi in zip(phi, M):
+        if phii < phi_ref - 1e-14:
+            phi_area.append(phii)
+            M_area.append(Mi)
+        else:
+            break
+    phi_area.append(phi_ref)
+    M_area.append(_interp(phi, M, phi_ref))
+    return float(np.trapz(M_area, phi_area))
 
+
+def _calcular_punto_falla(phi, M, M_max, idx_peak):
+    M_zona_max = FRACCION_ZONA_MAX_FALLA * M_max
+    M_falla = FRACCION_FALLA * M_max
+
+    idx_zona = np.where(M >= M_zona_max)[0]
+    idx_inicio = int(idx_zona[-1]) if len(idx_zona) else int(idx_peak)
+
+    phi_f, ok = _primer_cruce_descendente_phi(phi, M, M_falla, idx_inicio)
+    if ok:
+        return phi_f, float(M_falla), "cruce_80_descendente"
+    return float(phi[-1]), float(M[-1]), "ultimo_punto_sin_cruce_80"
+
+
+def _calcular_phi_y_bilineal_area(phi, M, Ki, phi_f, M_f, phi_peak):
+    area_ref = _area_hasta(phi, M, phi_f)
+    denom = Ki * phi_f - M_f
+    if denom <= 1e-14:
+        return None
+
+    # Igualdad de areas entre curva real y bilineal hasta phi_f.
+    phi_y = (2.0 * area_ref - M_f * phi_f) / denom
+    limite = min(0.999 * phi_peak, 0.999 * phi_f)
+
+    if not np.isfinite(phi_y) or phi_y <= 1e-14:
+        return None
+
+    return float(np.clip(phi_y, 1e-12, max(limite, 1e-12)))
+
+def _calcular_phi_max_por_kt(phi, M, idx_peak, Ki, phi_y):
+    return float(phi[idx_peak]), "coordenada_momento_maximo"
 
 def extraer_parametros_caracteristicos_mc(phi, M):
     phi, M = _limpiar_curva(phi, M)
-    if len(phi) < 2:
-        raise ValueError("No hay suficientes puntos en la tabla M-phi.")
 
-    idx_max = int(np.argmax(M))
-    M_max = float(M[idx_max])
-    phi_peak = float(phi[idx_max])
-    phi_max = _phi_por_M(phi, M, idx_max, 0.99 * M_max)
-    K_ini = _K_inicial(phi[:idx_max + 1], M[:idx_max + 1]) if idx_max >= 1 else M_max / max(phi_peak, 1e-12)
-    phi_u, M_u = float(phi[-1]), float(M[-1])
-    phi_f, M_f, cruce_80 = _punto_degradacion(phi, M, idx_max, 0.80)
+    idx_peak = int(np.argmax(M))
+    phi_peak = float(phi[idx_peak])
+    M_max = float(M[idx_peak])
 
-    if len(phi) < 4 or K_ini <= 1e-12:
-        M_y = 0.60 * M_max
-    else:
-        phi_ref = phi_f if cruce_80 else phi_u
-        M_ref = M_f if cruce_80 else M_u
-        den = phi_ref - M_ref / K_ini
-        M_y = 0.60 * M_max if den <= 1e-12 else (2 * _area_hasta(phi, M, phi_ref) - M_ref * phi_ref) / den
+    if idx_peak < 1 or M_max <= 0:
+        raise ValueError("No se pudo identificar una rama ascendente valida en la curva M-phi.")
 
-    M_y = float(np.clip(M_y, 1e-12, max(1e-12, 0.999 * M_max)))
-    phi_y = float(M_y / K_ini) if K_ini > 1e-12 else float(0.60 * phi_max)
-    phi_lim = max(min(phi_max * 0.999, phi_u * 0.999), 1e-12)
-    phi_y = float(np.clip(phi_y, 1e-12, phi_lim))
+    # Rigidez inicial: secante al 55% de la resistencia maxima.
+    M_Ki = FRACCION_KI_SECANTE * M_max
+    phi_Ki = _primer_cruce_ascendente_phi(phi, M, M_Ki, idx_peak)
+    if abs(phi_Ki) < 1e-14:
+        raise ValueError("No se pudo calcular Ki porque phi_Ki es cero.")
+    Ki = float(M_Ki / phi_Ki)
+
+    # Punto ultimo/falla.
+    phi_f, M_f, _ = _calcular_punto_falla(phi, M, M_max, idx_peak)
+
+    # Punto de fluencia.
+    phi_y = _calcular_phi_y_bilineal_area(phi, M, Ki, phi_f, M_f, phi_peak)
+    if phi_y is None:
+        phi_y = phi_Ki / FRACCION_KI_SECANTE
+        phi_y = float(np.clip(phi_y, 1e-12, min(0.999 * phi_peak, 0.999 * phi_f)))
+    M_y = float(_interp(phi, M, phi_y))
+
+    # Curvatura maxima caracteristica.
+    phi_max, _ = _calcular_phi_max_por_kt(phi, M, idx_peak, Ki, phi_y)
 
     return {
-        "rigidez_inicial": K_ini,
-        "punto_fluencia": {"phi": phi_y, "M": M_y},
-        "punto_maximo": {"phi": phi_max, "M": M_max},
-        "punto_pico_real": {"phi": phi_peak, "M": M_max},
-        "punto_falla": {"phi": phi_f, "M": M_f},
-        "punto_ultimo": {"phi": phi_u, "M": M_u},
-        "punto_final_analisis": {"phi": phi_u, "M": M_u},
-        "punto_degradacion": {"phi": phi_f, "M": M_f},
-        "ductilidad_curvatura": float(phi_u / phi_y) if phi_y > 0 else np.inf,
-        "area_bajo_curva": _area_hasta(phi, M, phi_u),
-        "criterio_fluencia": "Idealizacion bilineal; phi_y = M_y / K_i.",
-        "criterio_maximo": "M_max es el pico real; phi_max alcanza 0.99*M_max en rama ascendente.",
-        "criterio_falla": "Primer punto post-pico donde M desciende a 0.80*M_max.",
-        "criterio_ultimo": "Ultimo punto disponible de la tabla M-phi.",
-        "criterio_ductilidad": "mu_phi = phi_u / phi_y.",
+        "rigidez_inicial": Ki,
+        "punto_fluencia": {
+            "phi": float(phi_y),
+            "M": M_y,
+        },
+        "punto_maximo": {
+            "phi": float(phi_max),
+            "M": M_max,
+        },
+        "punto_falla": {
+            "phi": float(phi_f),
+            "M": float(M_f),
+        },
+        "ductilidad_curvatura": float(phi_f / phi_y) if phi_y > 0 else np.inf,
     }
 
 MODELOS_HORMIGON = {

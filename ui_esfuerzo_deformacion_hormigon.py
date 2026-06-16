@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 ################################################################################
-## Form generated from reading UI file 'esfuerzo_deformacion_hormigonkfLYpB.ui'
+## Form generated from reading UI file 'esfuerzo_deformacion_hormigonmJFdkQ.ui'
 ##
 ## Created by: Qt User Interface Compiler version 6.4.3
 ##
@@ -24,6 +24,8 @@ class Ui_esfuerzo_deformacion_hormigon(object):
         if not esfuerzo_deformacion_hormigon.objectName():
             esfuerzo_deformacion_hormigon.setObjectName(u"esfuerzo_deformacion_hormigon")
         esfuerzo_deformacion_hormigon.resize(993, 486)
+        esfuerzo_deformacion_hormigon.setMinimumSize(QSize(993, 486))
+        esfuerzo_deformacion_hormigon.setMaximumSize(QSize(993, 486))
         self.groupBox_16 = QGroupBox(esfuerzo_deformacion_hormigon)
         self.groupBox_16.setObjectName(u"groupBox_16")
         self.groupBox_16.setEnabled(True)
@@ -88,7 +90,7 @@ class Ui_esfuerzo_deformacion_hormigon(object):
         self.groupBox_2.setTitle(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Informaci\u00f3n General", None))
         self.label_2.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Nombre del material", None))
         self.label_7.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Esfuerzo de compresi\u00f3n, f'c", None))
-        self.label_8.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Modulo de Elasticidad, Ec", None))
+        self.label_8.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"M\u00f3dulo de Elasticidad, Ec", None))
         self.nombre_hormigon.setText("")
         self.esfuerzo_fc.setText("")
         self.label_9.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"kg/cm\u00b2", None))

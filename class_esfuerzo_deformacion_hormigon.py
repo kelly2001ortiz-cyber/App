@@ -101,7 +101,8 @@ class VentanaEsfuerzoHormigon(QDialog):
             self._series, checks, etiquetas,
             titulo="Tabla de resultados Esfuerzo–Deformación",
             subheaders=("ε", "σ"),
-            parent=self
+            parent=self,
+            altura_fija=486
         ).exec()
 
     def actualizar_grafica(self):

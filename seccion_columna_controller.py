@@ -1,5 +1,5 @@
 from PySide6.QtCore import QObject, QEvent
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QComboBox, QMessageBox
 from validation_utils2 import (
     ErrorFloatingLabel,
     validar_en_tiempo_real,
@@ -32,6 +32,22 @@ class SeccionColumnaController(QObject):  # <--- Ahora hereda de QObject
         self._conectar_senales()
         self.llenar_campos(datos_iniciales)
 
+    def _editor_para_campo(self, campo):
+        if isinstance(campo, QComboBox) and campo.isEditable():
+            return campo.lineEdit()
+        return campo
+
+    def _texto_de_campo(self, campo):
+        if isinstance(campo, QComboBox):
+            return campo.currentText()
+        return campo.text()
+
+    def _set_text_en_campo(self, campo, texto):
+        if isinstance(campo, QComboBox):
+            campo.setEditText(texto)
+        else:
+            campo.setText(texto)
+
     def _conectar_senales(self):
         try:
             self.ui.btn_calcular_columna.clicked.disconnect()
@@ -40,23 +56,24 @@ class SeccionColumnaController(QObject):  # <--- Ahora hereda de QObject
         self.ui.btn_calcular_columna.clicked.connect(self.calcular)
 
         for campo in self.campos_a_validar:
+            editor = self._editor_para_campo(campo)
             try:
-                campo.textChanged.disconnect()
+                editor.textChanged.disconnect()
             except Exception:
                 pass
-            campo.textChanged.connect(lambda _, le=campo: self.on_modificacion(le))
+            editor.textChanged.connect(lambda _, le=campo: self.on_modificacion(le))
             try:
-                campo.editingFinished.disconnect()
+                editor.editingFinished.disconnect()
             except Exception:
                 pass
             if campo is self.ui.disenar_columna_axial:
-                campo.editingFinished.connect(self._on_editing_finished_axial)
+                editor.editingFinished.connect(self._on_editing_finished_axial)
             else:
-                campo.editingFinished.connect(lambda le=campo: self._finalizar_edicion(le))
+                editor.editingFinished.connect(lambda le=campo: self._finalizar_edicion(le))
             campo.installEventFilter(self)  # <-- ¡Ya funciona!
 
-    def _finalizar_edicion(self, line_edit):
-        corregir_y_normalizar(line_edit)
+    def _finalizar_edicion(self, campo):
+        corregir_y_normalizar(self._editor_para_campo(campo))
 
         owner = getattr(self.ui, "_owner", None)
         if owner is not None and hasattr(owner, "redibujar_columna_desde_ui"):
@@ -72,25 +89,25 @@ class SeccionColumnaController(QObject):  # <--- Ahora hereda de QObject
         return False
 
     def llenar_campos(self, datos):
-        self.ui.disenar_columna_nombre.setText(datos.get("disenar_columna_nombre", ""))
-        self.ui.disenar_columna_base.setText(datos.get("disenar_columna_base", ""))
-        self.ui.disenar_columna_altura.setText(datos.get("disenar_columna_altura", ""))
-        self.ui.disenar_columna_varillasX_2.setText(datos.get("disenar_columna_varillasX_2", ""))
-        self.ui.disenar_columna_varillasY_2.setText(datos.get("disenar_columna_varillasY_2", ""))
-        self.ui.disenar_columna_diametro_longitudinal_2.setText(datos.get("disenar_columna_diametro_longitudinal_2", ""))
-        self.ui.disenar_columna_recubrimiento.setText(datos.get("disenar_columna_recubrimiento", ""))
-        self.ui.disenar_columna_ramalesX.setText(datos.get("disenar_columna_ramalesX", ""))
-        self.ui.disenar_columna_ramalesY.setText(datos.get("disenar_columna_ramalesY", ""))
-        self.ui.disenar_columna_diametro_transversal.setText(datos.get("disenar_columna_diametro_transversal", ""))
-        self.ui.disenar_columna_espaciamiento.setText(datos.get("disenar_columna_espaciamiento", ""))
-        self.ui.disenar_columna_diametro_longitudinal_esq.setText(datos.get("disenar_columna_diametro_longitudinal_esq", ""))
-        self.ui.disenar_columna_axial.setText(datos.get("disenar_columna_axial", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_nombre, datos.get("disenar_columna_nombre", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_base, datos.get("disenar_columna_base", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_altura, datos.get("disenar_columna_altura", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_varillasX_2, datos.get("disenar_columna_varillasX_2", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_varillasY_2, datos.get("disenar_columna_varillasY_2", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_diametro_longitudinal_2, datos.get("disenar_columna_diametro_longitudinal_2", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_recubrimiento, datos.get("disenar_columna_recubrimiento", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_ramalesX, datos.get("disenar_columna_ramalesX", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_ramalesY, datos.get("disenar_columna_ramalesY", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_diametro_transversal, datos.get("disenar_columna_diametro_transversal", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_espaciamiento, datos.get("disenar_columna_espaciamiento", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_diametro_longitudinal_esq, datos.get("disenar_columna_diametro_longitudinal_esq", ""))
+        self._set_text_en_campo(self.ui.disenar_columna_axial, datos.get("disenar_columna_axial", ""))
         
-    def on_modificacion(self, line_edit):
-        if line_edit is self.ui.disenar_columna_axial:
+    def on_modificacion(self, campo):
+        if campo is self.ui.disenar_columna_axial:
             self._validar_carga_axial(mostrar_tooltip=False)
         else:
-            validar_en_tiempo_real(line_edit, self.campos_invalidos, self.error_label)
+            validar_en_tiempo_real(self._editor_para_campo(campo), self.campos_invalidos, self.error_label)
 
     def _on_editing_finished_axial(self):
         from validation_utils2 import corregir_y_normalizar
@@ -99,19 +116,19 @@ class SeccionColumnaController(QObject):  # <--- Ahora hereda de QObject
          
     def obtener_datos(self):
         return {
-            "disenar_columna_nombre": self.ui.disenar_columna_nombre.text(),
-            "disenar_columna_base": self.ui.disenar_columna_base.text(),
-            "disenar_columna_altura": self.ui.disenar_columna_altura.text(),
-            "disenar_columna_varillasX_2": self.ui.disenar_columna_varillasX_2.text(),
-            "disenar_columna_varillasY_2": self.ui.disenar_columna_varillasY_2.text(),
-            "disenar_columna_diametro_longitudinal_2": self.ui.disenar_columna_diametro_longitudinal_2.text(),
-            "disenar_columna_recubrimiento": self.ui.disenar_columna_recubrimiento.text(),
-            "disenar_columna_ramalesX": self.ui.disenar_columna_ramalesX.text(),
-            "disenar_columna_ramalesY": self.ui.disenar_columna_ramalesY.text(),
-            "disenar_columna_diametro_transversal": self.ui.disenar_columna_diametro_transversal.text(),
-            "disenar_columna_espaciamiento": self.ui.disenar_columna_espaciamiento.text(),
-            "disenar_columna_diametro_longitudinal_esq": self.ui.disenar_columna_diametro_longitudinal_esq.text(),
-            "disenar_columna_axial": self.ui.disenar_columna_axial.text(),
+            "disenar_columna_nombre": self._texto_de_campo(self.ui.disenar_columna_nombre),
+            "disenar_columna_base": self._texto_de_campo(self.ui.disenar_columna_base),
+            "disenar_columna_altura": self._texto_de_campo(self.ui.disenar_columna_altura),
+            "disenar_columna_varillasX_2": self._texto_de_campo(self.ui.disenar_columna_varillasX_2),
+            "disenar_columna_varillasY_2": self._texto_de_campo(self.ui.disenar_columna_varillasY_2),
+            "disenar_columna_diametro_longitudinal_2": self._texto_de_campo(self.ui.disenar_columna_diametro_longitudinal_2),
+            "disenar_columna_recubrimiento": self._texto_de_campo(self.ui.disenar_columna_recubrimiento),
+            "disenar_columna_ramalesX": self._texto_de_campo(self.ui.disenar_columna_ramalesX),
+            "disenar_columna_ramalesY": self._texto_de_campo(self.ui.disenar_columna_ramalesY),
+            "disenar_columna_diametro_transversal": self._texto_de_campo(self.ui.disenar_columna_diametro_transversal),
+            "disenar_columna_espaciamiento": self._texto_de_campo(self.ui.disenar_columna_espaciamiento),
+            "disenar_columna_diametro_longitudinal_esq": self._texto_de_campo(self.ui.disenar_columna_diametro_longitudinal_esq),
+            "disenar_columna_axial": self._texto_de_campo(self.ui.disenar_columna_axial),
         }
 
     def _parse_float(self, text, default=0.0):
@@ -137,11 +154,11 @@ class SeccionColumnaController(QObject):  # <--- Ahora hereda de QObject
         b = self._parse_float(self.ui.disenar_columna_base.text(), 0.0)   # cm
         h = self._parse_float(self.ui.disenar_columna_altura.text(), 0.0) # cm
 
-        nx = int(round(self._parse_float(self.ui.disenar_columna_varillasX_2.text(), 0.0)))
-        ny = int(round(self._parse_float(self.ui.disenar_columna_varillasY_2.text(), 0.0)))
+        nx = int(round(self._parse_float(self._texto_de_campo(self.ui.disenar_columna_varillasX_2), 0.0)))
+        ny = int(round(self._parse_float(self._texto_de_campo(self.ui.disenar_columna_varillasY_2), 0.0)))
 
-        d_gen = self._parse_float(self.ui.disenar_columna_diametro_longitudinal_2.text(), 0.0) / 10.0   # mm -> cm
-        d_esq = self._parse_float(self.ui.disenar_columna_diametro_longitudinal_esq.text(), 0.0) / 10.0 # mm -> cm
+        d_gen = self._parse_float(self._texto_de_campo(self.ui.disenar_columna_diametro_longitudinal_2), 0.0) / 10.0   # mm -> cm
+        d_esq = self._parse_float(self._texto_de_campo(self.ui.disenar_columna_diametro_longitudinal_esq), 0.0) / 10.0 # mm -> cm
 
         if fc <= 0 or fy <= 0 or b <= 0 or h <= 0 or nx < 2 or ny < 2 or d_gen <= 0 or d_esq <= 0:
             return None, None
@@ -218,7 +235,7 @@ class SeccionColumnaController(QObject):  # <--- Ahora hereda de QObject
             if campo is self.ui.disenar_columna_axial:
                 self._validar_carga_axial(mostrar_tooltip=False)
             else:
-                validar_en_tiempo_real(campo, self.campos_invalidos, self.error_label)
+                validar_en_tiempo_real(self._editor_para_campo(campo), self.campos_invalidos, self.error_label)
 
             if self.campos_invalidos[campo]:
                 campo.setFocus()

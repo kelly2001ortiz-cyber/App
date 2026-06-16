@@ -702,13 +702,16 @@ class VentanaPrincipal(QMainWindow):
         self._wire_dirty_lineedits(self.ui.pg_columna)
 
     def propiedades_columna(self):
-        b = int(self.seccion_columna_data.get("disenar_columna_base", "0"))
-        h = int(self.seccion_columna_data.get("disenar_columna_altura", "0"))
+        b = float(self.seccion_columna_data.get("disenar_columna_base", "0"))
+        h = float(self.seccion_columna_data.get("disenar_columna_altura", "0"))
         n_x = int((self.seccion_columna_data.get("disenar_columna_varillasX_2", "0")))
         n_y = int((self.seccion_columna_data.get("disenar_columna_varillasY_2", "0")))
-        dlong = int(self.seccion_columna_data.get("disenar_columna_diametro_longitudinal_2", "0"))
+        dlong = float(self.seccion_columna_data.get("disenar_columna_diametro_longitudinal_2", "0"))
+        desq = float(self.seccion_columna_data.get("disenar_columna_diametro_longitudinal_esq", "0"))
         Ag = round(b * h, 2)
-        As = round(((n_x * 2) + (n_y - 2) * 2) * np.pi / 4 * (dlong / 10) ** 2, 2)
+        n_b_esq = 4
+        n_b_long = (n_x * 2 + (n_y - 2) * 2) - n_b_esq
+        As = round((n_b_long * np.pi / 4 * (dlong / 10) ** 2) + (n_b_esq * np.pi / 4 * (desq / 10) ** 2), 2)
         rho = round(As / Ag * 100, 4)
         self.ui.columna_area_gruesa.setText(str(Ag))
         self.ui.columna_total_as.setText(str(As))
@@ -717,6 +720,7 @@ class VentanaPrincipal(QMainWindow):
     def actualizar_seccion_columna_data(self, datos):
         self.seccion_columna_data = datos.copy()
         self.mostrar_grafico_seccion()
+        self.invalidar_resultados_y_apagar_fibras()
         self.propiedades_columna()
 
         direccion_txt = self.ui.direccion_analisis.currentText().strip().lower()
@@ -734,13 +738,6 @@ class VentanaPrincipal(QMainWindow):
         self.mc_matriz = resultados["mc_matriz"]
         self.mc_series = resultados["mc_series"]
         self.mc_parametros = resultados.get("mc_parametros", {})
-        ecu = self.mc_parametros.get("mander_conf", {}).get("ecu_confinada")
-        fcc = self.mc_parametros.get("mander_conf", {}).get("fcc_confinada")
-
-        if ecu is not None:
-            print(f"ecu confinada calculada = {ecu}")
-        if fcc is not None:
-            print(f"fcc confinada calculada = {fcc}")
         self.di_matriz = resultados["di_matriz"]
         self.di_series = resultados["di_series"]
 
@@ -758,12 +755,12 @@ class VentanaPrincipal(QMainWindow):
         self._wire_dirty_lineedits(self.ui.pg_viga)
 
     def propiedades_viga(self):
-        b = int(self.seccion_viga_data.get("disenar_viga_base", "0"))
-        h = int(self.seccion_viga_data.get("disenar_viga_altura", "0"))
+        b = float(self.seccion_viga_data.get("disenar_viga_base", "0"))
+        h = float(self.seccion_viga_data.get("disenar_viga_altura", "0"))
         n_sup = int((self.seccion_viga_data.get("disenar_viga_varillas_superior", "0")))
         n_inf = int((self.seccion_viga_data.get("disenar_viga_varillas_inferior", "0")))
-        d_sup = int(self.seccion_viga_data.get("disenar_viga_diametro_superior", "0"))
-        d_inf = int(self.seccion_viga_data.get("disenar_viga_diametro_inferior", "0"))
+        d_sup = float(self.seccion_viga_data.get("disenar_viga_diametro_superior", "0"))
+        d_inf = float(self.seccion_viga_data.get("disenar_viga_diametro_inferior", "0"))
         Ag = round(b * h, 2)
         As_sup = round(n_sup * np.pi / 4 * (d_sup / 10) ** 2, 2)
         As_inf = round(n_inf * np.pi / 4 * (d_inf / 10) ** 2, 2)
@@ -778,6 +775,7 @@ class VentanaPrincipal(QMainWindow):
     def actualizar_seccion_viga_data(self, datos):
         self.seccion_viga_data = datos.copy()
         self.mostrar_grafico_seccion()
+        self.invalidar_resultados_y_apagar_fibras()
         self.propiedades_viga()
 
         resultados = calcular_resultados_seccion(
@@ -794,8 +792,6 @@ class VentanaPrincipal(QMainWindow):
         self.mc_parametros = resultados.get("mc_parametros", {})
         self.di_matriz = resultados["di_matriz"]
         self.di_series = resultados["di_series"]
-
-    # ---------------- Acciones de menú (Archivo) ----------------
 
     def menu_nuevo(self):
         if not self._maybe_save_changes():

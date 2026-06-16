@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 ################################################################################
-## Form generated from reading UI file 'esfuerzo_deformacion_aceroyfSsqj.ui'
+## Form generated from reading UI file 'esfuerzo_deformacion_acerorwRiKO.ui'
 ##
 ## Created by: Qt User Interface Compiler version 6.4.3
 ##
@@ -25,6 +25,8 @@ class Ui_esfuerzo_deformacion_acero(object):
         if not esfuerzo_deformacion_acero.objectName():
             esfuerzo_deformacion_acero.setObjectName(u"esfuerzo_deformacion_acero")
         esfuerzo_deformacion_acero.resize(982, 482)
+        esfuerzo_deformacion_acero.setMinimumSize(QSize(982, 482))
+        esfuerzo_deformacion_acero.setMaximumSize(QSize(982, 482))
         self.groupBox_15 = QGroupBox(esfuerzo_deformacion_acero)
         self.groupBox_15.setObjectName(u"groupBox_15")
         self.groupBox_15.setGeometry(QRect(10, 220, 341, 161))

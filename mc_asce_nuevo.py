@@ -175,21 +175,11 @@ def construir_diagramas(My, phi_y, EI, Long, Lp, a, b_par, c, n=100):
     curR = phi_y + (rotR - roty) / Lp
     Cpts = np.array([0.0, phi_y, curu, curu + 0.1 * (curR - curu), curR], dtype=float)
 
-    def interp(xp):
-        idx = np.argsort(xp, kind="stable")
-        xp, yp = xp[idx], Mpts[idx]
-        xs, ys = [], []
-        for x, y in zip(xp, yp):
-            if xs and np.isclose(x, xs[-1], rtol=1e-12, atol=1e-15):
-                ys[-1] = float(y)
-            else:
-                xs.append(float(x)); ys.append(float(y))
-        xs, ys = np.asarray(xs), np.asarray(ys)
-        x = np.linspace(xs.min(), xs.max(), n)
-        return np.interp(x, xs, ys), x
+    M = Mpts.copy()
+    curv = Cpts.copy()
 
-    M, curv = interp(Cpts)
-    Mr, rot = interp(Rpts)
+    Mr = Mpts.copy()
+    rot = Rpts.copy()
     params = {
         "rigidez_asce": My / phi_y if phi_y != 0 else np.nan,
         "m_fluencia_asce": My,
