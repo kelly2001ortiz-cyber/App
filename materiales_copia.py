@@ -1,5 +1,3 @@
-## esta hognestad con 0.20
-
 import numpy as np
 from scipy.optimize import root_scalar
 from scipy.integrate import simpson

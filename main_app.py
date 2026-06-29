@@ -643,20 +643,25 @@ class VentanaPrincipal(QMainWindow):
         elif texto.lower() == "viga":
             self.mostrar_viga()
 
+    def _texto_ui(self, widget):
+        if hasattr(widget, "currentText"):
+            return widget.currentText()
+        return widget.text()
+
     def redibujar_columna_desde_ui(self):
         self.seccion_columna_data.update({
-            "disenar_columna_base": self.ui.disenar_columna_base.text(),
-            "disenar_columna_altura": self.ui.disenar_columna_altura.text(),
-            "disenar_columna_varillasX_2": self.ui.disenar_columna_varillasX_2.text(),
-            "disenar_columna_varillasY_2": self.ui.disenar_columna_varillasY_2.text(),
-            "disenar_columna_diametro_longitudinal_2": self.ui.disenar_columna_diametro_longitudinal_2.text(),
-            "disenar_columna_recubrimiento": self.ui.disenar_columna_recubrimiento.text(),
-            "disenar_columna_ramalesX": self.ui.disenar_columna_ramalesX.text(),
-            "disenar_columna_ramalesY": self.ui.disenar_columna_ramalesY.text(),
-            "disenar_columna_diametro_transversal": self.ui.disenar_columna_diametro_transversal.text(),
-            "disenar_columna_espaciamiento": self.ui.disenar_columna_espaciamiento.text(),
-            "disenar_columna_diametro_longitudinal_esq": self.ui.disenar_columna_diametro_longitudinal_esq.text(),
-            "disenar_columna_axial": self.ui.disenar_columna_axial.text(),
+            "disenar_columna_base": self._texto_ui(self.ui.disenar_columna_base),
+            "disenar_columna_altura": self._texto_ui(self.ui.disenar_columna_altura),
+            "disenar_columna_varillasX_2": self._texto_ui(self.ui.disenar_columna_varillasX_2),
+            "disenar_columna_varillasY_2": self._texto_ui(self.ui.disenar_columna_varillasY_2),
+            "disenar_columna_diametro_longitudinal_2": self._texto_ui(self.ui.disenar_columna_diametro_longitudinal_2),
+            "disenar_columna_recubrimiento": self._texto_ui(self.ui.disenar_columna_recubrimiento),
+            "disenar_columna_ramalesX": self._texto_ui(self.ui.disenar_columna_ramalesX),
+            "disenar_columna_ramalesY": self._texto_ui(self.ui.disenar_columna_ramalesY),
+            "disenar_columna_diametro_transversal": self._texto_ui(self.ui.disenar_columna_diametro_transversal),
+            "disenar_columna_espaciamiento": self._texto_ui(self.ui.disenar_columna_espaciamiento),
+            "disenar_columna_diametro_longitudinal_esq": self._texto_ui(self.ui.disenar_columna_diametro_longitudinal_esq),
+            "disenar_columna_axial": self._texto_ui(self.ui.disenar_columna_axial),
         })
 
         if (self.ui.seccion_analisis.currentText() or "").strip().lower() == "columna":
@@ -669,15 +674,15 @@ class VentanaPrincipal(QMainWindow):
 
     def redibujar_viga_desde_ui(self):
         self.seccion_viga_data.update({
-            "disenar_viga_base": self.ui.disenar_viga_base.text(),
-            "disenar_viga_altura": self.ui.disenar_viga_altura.text(),
-            "disenar_viga_recubrimiento": self.ui.disenar_viga_recubrimiento.text(),
-            "disenar_viga_varillas_inferior": self.ui.disenar_viga_varillas_inferior.text(),
-            "disenar_viga_diametro_inferior": self.ui.disenar_viga_diametro_inferior.text(),
-            "disenar_viga_varillas_superior": self.ui.disenar_viga_varillas_superior.text(),
-            "disenar_viga_diametro_superior": self.ui.disenar_viga_diametro_superior.text(),
-            "disenar_viga_diametro_transversal": self.ui.disenar_viga_diametro_transversal.text(),
-            "disenar_viga_espaciamiento": self.ui.disenar_viga_espaciamiento.text(),
+            "disenar_viga_base": self._texto_ui(self.ui.disenar_viga_base),
+            "disenar_viga_altura": self._texto_ui(self.ui.disenar_viga_altura),
+            "disenar_viga_recubrimiento": self._texto_ui(self.ui.disenar_viga_recubrimiento),
+            "disenar_viga_varillas_inferior": self._texto_ui(self.ui.disenar_viga_varillas_inferior),
+            "disenar_viga_diametro_inferior": self._texto_ui(self.ui.disenar_viga_diametro_inferior),
+            "disenar_viga_varillas_superior": self._texto_ui(self.ui.disenar_viga_varillas_superior),
+            "disenar_viga_diametro_superior": self._texto_ui(self.ui.disenar_viga_diametro_superior),
+            "disenar_viga_diametro_transversal": self._texto_ui(self.ui.disenar_viga_diametro_transversal),
+            "disenar_viga_espaciamiento": self._texto_ui(self.ui.disenar_viga_espaciamiento),
         })
 
         if (self.ui.seccion_analisis.currentText() or "").strip().lower() == "viga":
