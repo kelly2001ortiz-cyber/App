@@ -1,123 +1,244 @@
-# -*- coding: utf-8 -*-
+from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QVBoxLayout,
+    QHBoxLayout,
+    QGridLayout,
+    QSizePolicy,
+    QWidget,
+)
 
-################################################################################
-## Form generated from reading UI file 'material_aceroRiGKNm.ui'
-##
-## Created by: Qt User Interface Compiler version 6.4.3
-##
-## WARNING! All changes made in this file will be lost when recompiling UI file!
-################################################################################
-
-from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
-    QMetaObject, QObject, QPoint, QRect,
-    QSize, QTime, QUrl, Qt)
-from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
-    QFont, QFontDatabase, QGradient, QIcon,
-    QImage, QKeySequence, QLinearGradient, QPainter,
-    QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QDialog, QGroupBox, QLabel,
-    QLineEdit, QPushButton, QSizePolicy, QWidget)
 
 class Ui_material_acero(object):
     def setupUi(self, material_acero):
         if not material_acero.objectName():
-            material_acero.setObjectName(u"material_acero")
-        material_acero.resize(392, 396)
-        self.groupBox = QGroupBox(material_acero)
-        self.groupBox.setObjectName(u"groupBox")
-        self.groupBox.setGeometry(QRect(10, 10, 371, 131))
-        self.label = QLabel(self.groupBox)
-        self.label.setObjectName(u"label")
-        self.label.setGeometry(QRect(30, 30, 121, 16))
-        self.label_3 = QLabel(self.groupBox)
-        self.label_3.setObjectName(u"label_3")
-        self.label_3.setGeometry(QRect(30, 60, 151, 16))
-        self.label_4 = QLabel(self.groupBox)
-        self.label_4.setObjectName(u"label_4")
-        self.label_4.setGeometry(QRect(30, 90, 151, 16))
-        self.nombre_acero = QLineEdit(self.groupBox)
-        self.nombre_acero.setObjectName(u"nombre_acero")
-        self.nombre_acero.setGeometry(QRect(210, 30, 81, 22))
-        self.esfuerzo_fy = QLineEdit(self.groupBox)
-        self.esfuerzo_fy.setObjectName(u"esfuerzo_fy")
-        self.esfuerzo_fy.setGeometry(QRect(210, 60, 81, 22))
-        self.label_5 = QLabel(self.groupBox)
-        self.label_5.setObjectName(u"label_5")
-        self.label_5.setGeometry(QRect(300, 60, 51, 16))
-        self.label_6 = QLabel(self.groupBox)
-        self.label_6.setObjectName(u"label_6")
-        self.label_6.setGeometry(QRect(300, 90, 51, 16))
-        self.modulo_Es = QLineEdit(self.groupBox)
-        self.modulo_Es.setObjectName(u"modulo_Es")
-        self.modulo_Es.setGeometry(QRect(210, 90, 81, 22))
-        self.groupBox_2 = QGroupBox(material_acero)
-        self.groupBox_2.setObjectName(u"groupBox_2")
-        self.groupBox_2.setGeometry(QRect(10, 150, 371, 201))
-        self.label_13 = QLabel(self.groupBox_2)
-        self.label_13.setObjectName(u"label_13")
-        self.label_13.setGeometry(QRect(30, 30, 181, 16))
-        self.label_15 = QLabel(self.groupBox_2)
-        self.label_15.setObjectName(u"label_15")
-        self.label_15.setGeometry(QRect(30, 60, 181, 16))
-        self.label_16 = QLabel(self.groupBox_2)
-        self.label_16.setObjectName(u"label_16")
-        self.label_16.setGeometry(QRect(30, 90, 181, 16))
-        self.esfuerzo_ultimo_acero = QLineEdit(self.groupBox_2)
-        self.esfuerzo_ultimo_acero.setObjectName(u"esfuerzo_ultimo_acero")
-        self.esfuerzo_ultimo_acero.setGeometry(QRect(210, 30, 81, 22))
-        self.def_fluencia_acero = QLineEdit(self.groupBox_2)
-        self.def_fluencia_acero.setObjectName(u"def_fluencia_acero")
-        self.def_fluencia_acero.setGeometry(QRect(210, 60, 81, 22))
-        self.def_inicio_endurecimiento = QLineEdit(self.groupBox_2)
-        self.def_inicio_endurecimiento.setObjectName(u"def_inicio_endurecimiento")
-        self.def_inicio_endurecimiento.setGeometry(QRect(210, 90, 81, 22))
-        self.def_ultima_acero = QLineEdit(self.groupBox_2)
-        self.def_ultima_acero.setObjectName(u"def_ultima_acero")
-        self.def_ultima_acero.setGeometry(QRect(210, 120, 81, 22))
-        self.label_25 = QLabel(self.groupBox_2)
-        self.label_25.setObjectName(u"label_25")
-        self.label_25.setGeometry(QRect(30, 120, 141, 16))
-        self.label_7 = QLabel(self.groupBox_2)
-        self.label_7.setObjectName(u"label_7")
-        self.label_7.setGeometry(QRect(300, 30, 51, 16))
-        self.btn_mostrar_diagrama_ed_acero = QPushButton(self.groupBox_2)
-        self.btn_mostrar_diagrama_ed_acero.setObjectName(u"btn_mostrar_diagrama_ed_acero")
-        self.btn_mostrar_diagrama_ed_acero.setGeometry(QRect(70, 160, 225, 24))
-        self.btn_guardar_acero = QPushButton(material_acero)
-        self.btn_guardar_acero.setObjectName(u"btn_guardar_acero")
-        self.btn_guardar_acero.setGeometry(QRect(110, 360, 75, 24))
-        self.btn_cancelar_acero = QPushButton(material_acero)
-        self.btn_cancelar_acero.setObjectName(u"btn_cancelar_acero")
-        self.btn_cancelar_acero.setGeometry(QRect(190, 360, 75, 24))
+            material_acero.setObjectName("material_acero")
+
+        material_acero.resize(430, 410)
+        material_acero.setMinimumSize(QSize(430, 410))
+        material_acero.setMaximumSize(QSize(430, 410))
+
+        self.ancho_label_info = 200
+        self.ancho_label_curva = 220
+        self.ancho_campo = 105
+        self.alto_campo = 24
+        self.ancho_unidad = 50
+        self.ancho_boton_inferior = 90
+        self.alto_boton_inferior = 26
+        self.ancho_boton_diagrama = 275
+        self.alto_boton_diagrama = 28
+
+        self.layout_principal = QVBoxLayout(material_acero)
+        self.layout_principal.setObjectName("layout_principal")
+        self.layout_principal.setContentsMargins(14, 14, 14, 14)
+        self.layout_principal.setSpacing(10)
+
+        self._crear_informacion_general(material_acero)
+        self._crear_datos_curva(material_acero)
+        self._crear_botones(material_acero)
 
         self.retranslateUi(material_acero)
 
+        material_acero.setTabOrder(self.input_nombre_material, self.input_esfuerzo_fluencia_fy)
+        material_acero.setTabOrder(self.input_esfuerzo_fluencia_fy, self.input_modulo_elasticidad_es)
+        material_acero.setTabOrder(self.input_modulo_elasticidad_es, self.input_esfuerzo_ultimo_acero_fsu)
+        material_acero.setTabOrder(self.input_esfuerzo_ultimo_acero_fsu, self.input_def_fluencia_acero_ey)
+        material_acero.setTabOrder(self.input_def_fluencia_acero_ey, self.input_def_inicio_endurecimiento_esh)
+        material_acero.setTabOrder(self.input_def_inicio_endurecimiento_esh, self.input_def_ultima_acero_esu)
+        material_acero.setTabOrder(self.input_def_ultima_acero_esu, self.btn_mostrar_diagrama_esfuerzo_deformacion)
+        material_acero.setTabOrder(self.btn_mostrar_diagrama_esfuerzo_deformacion, self.btn_guardar_material)
+        material_acero.setTabOrder(self.btn_guardar_material, self.btn_cancelar_material)
+
         QMetaObject.connectSlotsByName(material_acero)
-    # setupUi
 
+    # ------------------------------------------------------------------
+    # UI
+    # ------------------------------------------------------------------
+    def _crear_informacion_general(self, parent):
+        self.grupo_informacion_general = self._crear_card(
+            parent,
+            "Información General",
+            "grupo_informacion_general",
+        )
+        self.grupo_informacion_general.setFixedHeight(130)
+        self.layout_principal.addWidget(self.grupo_informacion_general)
+
+        self.layout_informacion_general = QGridLayout(self.grupo_informacion_general.contenido)
+        self.layout_informacion_general.setObjectName("layout_informacion_general")
+        self.layout_informacion_general.setContentsMargins(15, 10, 15, 12)
+        self.layout_informacion_general.setHorizontalSpacing(8)
+        self.layout_informacion_general.setVerticalSpacing(6)
+
+        self.lbl_nombre_material = self._label("lbl_nombre_material", self.grupo_informacion_general.contenido, self.ancho_label_info)
+        self.lbl_esfuerzo_fluencia_fy = self._label("lbl_esfuerzo_fluencia_fy", self.grupo_informacion_general.contenido, self.ancho_label_info)
+        self.lbl_modulo_elasticidad_es = self._label("lbl_modulo_elasticidad_es", self.grupo_informacion_general.contenido, self.ancho_label_info)
+
+        self.input_nombre_material = self._line_edit("input_nombre_material", self.grupo_informacion_general.contenido)
+        self.input_esfuerzo_fluencia_fy = self._line_edit("input_esfuerzo_fluencia_fy", self.grupo_informacion_general.contenido)
+        self.input_modulo_elasticidad_es = self._line_edit("input_modulo_elasticidad_es", self.grupo_informacion_general.contenido)
+
+        self.lbl_unidad_esfuerzo_fy = self._unit_label("lbl_unidad_esfuerzo_fy", self.grupo_informacion_general.contenido)
+        self.lbl_unidad_modulo_es = self._unit_label("lbl_unidad_modulo_es", self.grupo_informacion_general.contenido)
+
+        self._add_form_row(self.layout_informacion_general, 0, self.lbl_nombre_material, self.input_nombre_material)
+        self._add_form_row(self.layout_informacion_general, 1, self.lbl_esfuerzo_fluencia_fy, self.input_esfuerzo_fluencia_fy, self.lbl_unidad_esfuerzo_fy)
+        self._add_form_row(self.layout_informacion_general, 2, self.lbl_modulo_elasticidad_es, self.input_modulo_elasticidad_es, self.lbl_unidad_modulo_es)
+
+    def _crear_datos_curva(self, parent):
+        self.grupo_datos_curva_esfuerzo_deformacion = self._crear_card(
+            parent,
+            "Datos para Curva Esfuerzo Deformación",
+            "grupo_datos_curva_esfuerzo_deformacion",
+        )
+        self.grupo_datos_curva_esfuerzo_deformacion.setFixedHeight(205)
+        self.layout_principal.addWidget(self.grupo_datos_curva_esfuerzo_deformacion)
+
+        self.layout_datos_curva = QGridLayout(self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+        self.layout_datos_curva.setObjectName("layout_datos_curva")
+        self.layout_datos_curva.setContentsMargins(15, 10, 15, 12)
+        self.layout_datos_curva.setHorizontalSpacing(8)
+        self.layout_datos_curva.setVerticalSpacing(6)
+
+        self.lbl_esfuerzo_ultimo_acero_fsu = self._label("lbl_esfuerzo_ultimo_acero_fsu", self.grupo_datos_curva_esfuerzo_deformacion.contenido, self.ancho_label_curva)
+        self.lbl_def_fluencia_acero_ey = self._label("lbl_def_fluencia_acero_ey", self.grupo_datos_curva_esfuerzo_deformacion.contenido, self.ancho_label_curva)
+        self.lbl_def_inicio_endurecimiento_esh = self._label("lbl_def_inicio_endurecimiento_esh", self.grupo_datos_curva_esfuerzo_deformacion.contenido, self.ancho_label_curva)
+        self.lbl_def_ultima_acero_esu = self._label("lbl_def_ultima_acero_esu", self.grupo_datos_curva_esfuerzo_deformacion.contenido, self.ancho_label_curva)
+
+        self.input_esfuerzo_ultimo_acero_fsu = self._line_edit("input_esfuerzo_ultimo_acero_fsu", self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+        self.input_def_fluencia_acero_ey = self._line_edit("input_def_fluencia_acero_ey", self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+        self.input_def_inicio_endurecimiento_esh = self._line_edit("input_def_inicio_endurecimiento_esh", self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+        self.input_def_ultima_acero_esu = self._line_edit("input_def_ultima_acero_esu", self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+
+        self.lbl_unidad_esfuerzo_ultimo_fsu = self._unit_label("lbl_unidad_esfuerzo_ultimo_fsu", self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+
+        self.btn_mostrar_diagrama_esfuerzo_deformacion = QPushButton(self.grupo_datos_curva_esfuerzo_deformacion.contenido)
+        self.btn_mostrar_diagrama_esfuerzo_deformacion.setObjectName("btn_mostrar_diagrama_esfuerzo_deformacion")
+        self.btn_mostrar_diagrama_esfuerzo_deformacion.setFixedSize(self.ancho_boton_diagrama, self.alto_boton_diagrama)
+
+        self.layout_boton_diagrama = QHBoxLayout()
+        self.layout_boton_diagrama.setObjectName("layout_boton_diagrama")
+        self.layout_boton_diagrama.setContentsMargins(0, 6, 0, 0)
+        self.layout_boton_diagrama.addStretch()
+        self.layout_boton_diagrama.addWidget(self.btn_mostrar_diagrama_esfuerzo_deformacion)
+        self.layout_boton_diagrama.addStretch()
+
+        self._add_form_row(self.layout_datos_curva, 0, self.lbl_esfuerzo_ultimo_acero_fsu, self.input_esfuerzo_ultimo_acero_fsu, self.lbl_unidad_esfuerzo_ultimo_fsu)
+        self._add_form_row(self.layout_datos_curva, 1, self.lbl_def_fluencia_acero_ey, self.input_def_fluencia_acero_ey)
+        self._add_form_row(self.layout_datos_curva, 2, self.lbl_def_inicio_endurecimiento_esh, self.input_def_inicio_endurecimiento_esh)
+        self._add_form_row(self.layout_datos_curva, 3, self.lbl_def_ultima_acero_esu, self.input_def_ultima_acero_esu)
+        self.layout_datos_curva.addLayout(self.layout_boton_diagrama, 4, 0, 1, 3)
+
+    def _crear_botones(self, parent):
+        self.btn_guardar_material = QPushButton(parent)
+        self.btn_guardar_material.setObjectName("btn_guardar_material")
+        self.btn_guardar_material.setFixedSize(self.ancho_boton_inferior, self.alto_boton_inferior)
+
+        self.btn_cancelar_material = QPushButton(parent)
+        self.btn_cancelar_material.setObjectName("btn_cancelar_material")
+        self.btn_cancelar_material.setFixedSize(self.ancho_boton_inferior, self.alto_boton_inferior)
+
+        self.layout_botones_inferiores = QHBoxLayout()
+        self.layout_botones_inferiores.setObjectName("layout_botones_inferiores")
+        self.layout_botones_inferiores.setContentsMargins(0, 0, 0, 0)
+        self.layout_botones_inferiores.setSpacing(10)
+        self.layout_botones_inferiores.addStretch(1)
+        self.layout_botones_inferiores.addWidget(self.btn_guardar_material)
+        self.layout_botones_inferiores.addWidget(self.btn_cancelar_material)
+
+        self.layout_principal.addLayout(self.layout_botones_inferiores)
+
+    # ------------------------------------------------------------------
+    # HELPERS
+    # ------------------------------------------------------------------
+    def _crear_card(self, parent, titulo, object_name):
+        frame = QFrame(parent)
+        frame.setObjectName(object_name)
+        frame.setFrameShape(QFrame.StyledPanel)
+        frame.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+
+        layout = QVBoxLayout(frame)
+        layout.setObjectName(f"layout_{object_name}")
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        label_titulo = QLabel(titulo, frame)
+        label_titulo.setObjectName(f"titulo_{object_name}")
+        font = QFont()
+        font.setBold(True)
+        label_titulo.setFont(font)
+        label_titulo.setMinimumHeight(26)
+        label_titulo.setMaximumHeight(26)
+        label_titulo.setContentsMargins(10, 0, 10, 0)
+        layout.addWidget(label_titulo)
+
+        contenido = QWidget(frame)
+        contenido.setObjectName(f"contenido_{object_name}")
+        contenido.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        layout.addWidget(contenido)
+
+        frame.contenido = contenido
+        frame.titulo = label_titulo
+        return frame
+
+    def _label(self, object_name, parent, ancho):
+        label = QLabel(parent)
+        label.setObjectName(object_name)
+        label.setFixedWidth(ancho)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        return label
+
+    def _unit_label(self, object_name, parent):
+        label = QLabel(parent)
+        label.setObjectName(object_name)
+        label.setFixedWidth(self.ancho_unidad)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        return label
+
+    def _line_edit(self, object_name, parent):
+        campo = QLineEdit(parent)
+        campo.setObjectName(object_name)
+        campo.setFixedSize(self.ancho_campo, self.alto_campo)
+        return campo
+
+    def _add_form_row(self, grid, row, label, field, unit=None):
+        grid.addWidget(label, row, 0)
+        grid.addWidget(field, row, 1)
+        if unit is not None:
+            grid.addWidget(unit, row, 2)
+
+    # ------------------------------------------------------------------
+    # TEXTOS
+    # ------------------------------------------------------------------
     def retranslateUi(self, material_acero):
-        material_acero.setWindowTitle(QCoreApplication.translate("material_acero", u"Propiedades del Material", None))
-        self.groupBox.setTitle(QCoreApplication.translate("material_acero", u"Informaci\u00f3n General", None))
-        self.label.setText(QCoreApplication.translate("material_acero", u"Nombre del material", None))
-        self.label_3.setText(QCoreApplication.translate("material_acero", u"Esfuerzo de fluencia, fy", None))
-        self.label_4.setText(QCoreApplication.translate("material_acero", u"Modulo de Elasticidad, Es", None))
-        self.nombre_acero.setText(QCoreApplication.translate("material_acero", u"fy 4200", None))
-        self.esfuerzo_fy.setText(QCoreApplication.translate("material_acero", u"4200", None))
-        self.label_5.setText(QCoreApplication.translate("material_acero", u"kg/cm\u00b2", None))
-        self.label_6.setText(QCoreApplication.translate("material_acero", u"kg/cm\u00b2", None))
-        self.modulo_Es.setText(QCoreApplication.translate("material_acero", u"2000000", None))
-        self.groupBox_2.setTitle(QCoreApplication.translate("material_acero", u"Datos para Curva Esfuerzo Deformaci\u00f3n", None))
-        self.label_13.setText(QCoreApplication.translate("material_acero", u"Esfuerzo \u00faltimo del acero, fsu", None))
-        self.label_15.setText(QCoreApplication.translate("material_acero", u"Def. de fluencia del acero, \u03b5y", None))
-        self.label_16.setText(QCoreApplication.translate("material_acero", u"Def. inicio endurecimiento, \u03b5sh", None))
-        self.esfuerzo_ultimo_acero.setText(QCoreApplication.translate("material_acero", u"7457", None))
-        self.def_fluencia_acero.setText(QCoreApplication.translate("material_acero", u"0.0021", None))
-        self.def_inicio_endurecimiento.setText(QCoreApplication.translate("material_acero", u"0.0139", None))
-        self.def_ultima_acero.setText(QCoreApplication.translate("material_acero", u"0.09", None))
-        self.label_25.setText(QCoreApplication.translate("material_acero", u"Def. \u00faltima del acero, \u03b5su", None))
-        self.label_7.setText(QCoreApplication.translate("material_acero", u"kg/cm\u00b2", None))
-        self.btn_mostrar_diagrama_ed_acero.setText(QCoreApplication.translate("material_acero", u"Mostrar Diagrama Esfuerzo Deformaci\u00f3n", None))
-        self.btn_guardar_acero.setText(QCoreApplication.translate("material_acero", u"Guardar", None))
-        self.btn_cancelar_acero.setText(QCoreApplication.translate("material_acero", u"Cancelar", None))
-    # retranslateUi
+        material_acero.setWindowTitle(QCoreApplication.translate("material_acero", "Propiedades del Material", None))
 
+        self.grupo_informacion_general.titulo.setText(QCoreApplication.translate("material_acero", "Información General", None))
+        self.lbl_nombre_material.setText(QCoreApplication.translate("material_acero", "Nombre del material", None))
+        self.lbl_esfuerzo_fluencia_fy.setText(QCoreApplication.translate("material_acero", "Esfuerzo de fluencia, fy", None))
+        self.lbl_modulo_elasticidad_es.setText(QCoreApplication.translate("material_acero", "Módulo de Elasticidad, Es", None))
+
+        self.input_nombre_material.setText(QCoreApplication.translate("material_acero", "fy 4200", None))
+        self.input_esfuerzo_fluencia_fy.setText(QCoreApplication.translate("material_acero", "4200", None))
+        self.input_modulo_elasticidad_es.setText(QCoreApplication.translate("material_acero", "2000000", None))
+        self.lbl_unidad_esfuerzo_fy.setText(QCoreApplication.translate("material_acero", "kg/cm²", None))
+        self.lbl_unidad_modulo_es.setText(QCoreApplication.translate("material_acero", "kg/cm²", None))
+
+        self.grupo_datos_curva_esfuerzo_deformacion.titulo.setText(QCoreApplication.translate("material_acero", "Datos para Curva Esfuerzo Deformación", None))
+        self.lbl_esfuerzo_ultimo_acero_fsu.setText(QCoreApplication.translate("material_acero", "Esfuerzo último del acero, fsu", None))
+        self.lbl_def_fluencia_acero_ey.setText(QCoreApplication.translate("material_acero", "Def. de fluencia del acero, εy", None))
+        self.lbl_def_inicio_endurecimiento_esh.setText(QCoreApplication.translate("material_acero", "Def. inicio endurecimiento, εsh", None))
+        self.lbl_def_ultima_acero_esu.setText(QCoreApplication.translate("material_acero", "Def. última del acero, εsu", None))
+
+        self.input_esfuerzo_ultimo_acero_fsu.setText(QCoreApplication.translate("material_acero", "7457", None))
+        self.input_def_fluencia_acero_ey.setText(QCoreApplication.translate("material_acero", "0.0021", None))
+        self.input_def_inicio_endurecimiento_esh.setText(QCoreApplication.translate("material_acero", "0.0139", None))
+        self.input_def_ultima_acero_esu.setText(QCoreApplication.translate("material_acero", "0.09", None))
+        self.lbl_unidad_esfuerzo_ultimo_fsu.setText(QCoreApplication.translate("material_acero", "kg/cm²", None))
+
+        self.btn_mostrar_diagrama_esfuerzo_deformacion.setText(QCoreApplication.translate("material_acero", "Mostrar Diagrama Esfuerzo Deformación", None))
+        self.btn_guardar_material.setText(QCoreApplication.translate("material_acero", "Guardar", None))
+        self.btn_cancelar_material.setText(QCoreApplication.translate("material_acero", "Cancelar", None))

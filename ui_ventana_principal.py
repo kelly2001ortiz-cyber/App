@@ -1,787 +1,976 @@
-# -*- coding: utf-8 -*-
+from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
+from PySide6.QtGui import QAction, QFont, QIcon
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QMenuBar,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QSpacerItem,
+    QStackedWidget,
+    QStatusBar,
+    QToolBar,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
-################################################################################
-## Form generated from reading UI file 'ventana_principal - copiaoZUZkx.ui'
-##
-## Created by: Qt User Interface Compiler version 6.4.3
-##
-## WARNING! All changes made in this file will be lost when recompiling UI file!
-################################################################################
 
-from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
-    QMetaObject, QObject, QPoint, QRect,
-    QSize, QTime, QUrl, Qt)
-from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
-    QCursor, QFont, QFontDatabase, QGradient,
-    QIcon, QImage, QKeySequence, QLinearGradient,
-    QPainter, QPalette, QPixmap, QRadialGradient,
-    QTransform)
-from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QComboBox, QFrame,
-    QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QMenu, QMenuBar, QPushButton,
-    QScrollArea, QSizePolicy, QStackedWidget, QStatusBar,
-    QToolBar, QVBoxLayout, QWidget)
+class CurrentPageStackedWidget(QStackedWidget):
+    def _size_for_current_height(self, use_minimum=False):
+        widget = self.currentWidget()
+        if widget is None:
+            return super().minimumSizeHint() if use_minimum else super().sizeHint()
+
+        current_size = widget.minimumSizeHint() if use_minimum else widget.sizeHint()
+
+        max_width = current_size.width()
+        for i in range(self.count()):
+            page = self.widget(i)
+            if page is None:
+                continue
+            page_size = page.minimumSizeHint() if use_minimum else page.sizeHint()
+            max_width = max(max_width, page_size.width())
+
+        return QSize(max_width, current_size.height())
+
+    def sizeHint(self):
+        return self._size_for_current_height(False)
+
+    def minimumSizeHint(self):
+        return self._size_for_current_height(True)
+
+    def setCurrentIndex(self, index):
+        super().setCurrentIndex(index)
+        self.updateGeometry()
+
+    def setCurrentWidget(self, widget):
+        super().setCurrentWidget(widget)
+        self.updateGeometry()
+
+
+class ValueLabel(QLabel):
+    def __init__(self, parent=None, suffix=""):
+        super().__init__(parent)
+        self._raw_text = ""
+        self._suffix = suffix.strip()
+
+    def setReadOnly(self, _read_only=True):
+        pass
+
+    def setText(self, texto):
+        self._raw_text = "" if texto is None else str(texto)
+        visible = self._raw_text
+
+        if self._suffix and visible and visible != "--":
+            if self._suffix not in visible:
+                visible = f"{visible} {self._suffix}"
+
+        super().setText(visible)
+
+    def rawText(self):
+        return self._raw_text
+
 
 class Ui_ventana_principal(object):
+    PANEL_ANCHO = 350
+    PANEL_RESUMEN_ANCHO = 315
+    PANEL_RESUMEN_COLAPSADO_ANCHO = 35
+    CAMPO_ANCHO = 125
+    COMBO_ANCHO = 125
+    UNIDAD_ANCHO = 20
+    MARGEN_LATERAL_IZQ = 8
+    MARGEN_LATERAL_DER = 8
+
     def setupUi(self, ventana_principal):
         if not ventana_principal.objectName():
-            ventana_principal.setObjectName(u"ventana_principal")
-        ventana_principal.resize(800, 595)
-        ventana_principal.setMinimumSize(QSize(800, 595))
-        self.actionAbrir = QAction(ventana_principal)
-        self.actionAbrir.setObjectName(u"actionAbrir")
+            ventana_principal.setObjectName("ventana_principal")
+
+        ventana_principal.resize(1280, 720)
+        ventana_principal.setMinimumSize(QSize(1100, 650))
+
+        self._crear_acciones(ventana_principal)
+        self._crear_central_widget(ventana_principal)
+        self._crear_menus_y_toolbar(ventana_principal)
+        self.retranslateUi(ventana_principal)
+
+        self.stackedWidget_seccion.setCurrentIndex(0)
+        self.stackedWidget_botones.setCurrentIndex(0)
+        self.stackedWidget.setCurrentIndex(0)
+
+        self.seccion_analisis.currentIndexChanged.connect(self.stackedWidget_seccion.setCurrentIndex)
+        self.seccion_analisis.currentIndexChanged.connect(self.stackedWidget_botones.setCurrentIndex)
+        self.seccion_analisis.currentIndexChanged.connect(self.stackedWidget.setCurrentIndex)
+        self.seccion_analisis.currentIndexChanged.connect(self._actualizar_geometria_paneles)
+        self.seccion_analisis.currentIndexChanged.connect(self._actualizar_visibilidad_resumen)
+        self._actualizar_visibilidad_resumen()
+
+        QMetaObject.connectSlotsByName(ventana_principal)
+
+    # ------------------------------------------------------------------
+    # ACCIONES
+    # ------------------------------------------------------------------
+    def _icono(self, ruta):
         icon = QIcon()
-        icon.addFile(u"New folder/abrir.png", QSize(), QIcon.Normal, QIcon.Off)
-        self.actionAbrir.setIcon(icon)
+        icon.addFile(ruta, QSize(), QIcon.Normal, QIcon.Off)
+        return icon
+
+    def _crear_acciones(self, ventana_principal):
         self.actionNuevo = QAction(ventana_principal)
-        self.actionNuevo.setObjectName(u"actionNuevo")
-        icon1 = QIcon()
-        icon1.addFile(u"New folder/nuevo.png", QSize(), QIcon.Normal, QIcon.Off)
-        self.actionNuevo.setIcon(icon1)
+        self.actionNuevo.setObjectName("actionNuevo")
+        self.actionNuevo.setIcon(self._icono("New folder/nuevo.png"))
+
+        self.actionAbrir = QAction(ventana_principal)
+        self.actionAbrir.setObjectName("actionAbrir")
+        self.actionAbrir.setIcon(self._icono("New folder/abrir.png"))
+
         self.actionGuardar = QAction(ventana_principal)
-        self.actionGuardar.setObjectName(u"actionGuardar")
-        icon2 = QIcon()
-        icon2.addFile(u"New folder/guardar.png", QSize(), QIcon.Normal, QIcon.Off)
-        self.actionGuardar.setIcon(icon2)
-        self.actionGuardar_como = QAction(ventana_principal)
-        self.actionGuardar_como.setObjectName(u"actionGuardar_como")
-        icon3 = QIcon()
-        icon3.addFile(u"New folder/guardarcomo.png", QSize(), QIcon.Normal, QIcon.Off)
-        self.actionGuardar_como.setIcon(icon3)
-        self.actionSalir = QAction(ventana_principal)
-        self.actionSalir.setObjectName(u"actionSalir")
-        icon4 = QIcon()
-        icon4.addFile(u"New folder/salir.png", QSize(), QIcon.Normal, QIcon.Off)
-        self.actionSalir.setIcon(icon4)
-        self.actionSeccion = QAction(ventana_principal)
-        self.actionSeccion.setObjectName(u"actionSeccion")
-        self.actionCapas_de_Fibras = QAction(ventana_principal)
-        self.actionCapas_de_Fibras.setObjectName(u"actionCapas_de_Fibras")
-        self.actionDiagrama_de_iteracion = QAction(ventana_principal)
-        self.actionDiagrama_de_iteracion.setObjectName(u"actionDiagrama_de_iteracion")
-        self.actionDiagrama_M_C = QAction(ventana_principal)
-        self.actionDiagrama_M_C.setObjectName(u"actionDiagrama_M_C")
-        self.actionCapas_de_Fibras_2 = QAction(ventana_principal)
-        self.actionCapas_de_Fibras_2.setObjectName(u"actionCapas_de_Fibras_2")
-        self.actionCapas_de_Fibras_2.setCheckable(True)
-        self.actionExportar_PDF = QAction(ventana_principal)
-        self.actionExportar_PDF.setObjectName(u"actionExportar_PDF")
-        self.actionDocumentaci_n = QAction(ventana_principal)
-        self.actionDocumentaci_n.setObjectName(u"actionDocumentaci_n")
-        self.actionHormig_n_2 = QAction(ventana_principal)
-        self.actionHormig_n_2.setObjectName(u"actionHormig_n_2")
-        self.actionAcero_2 = QAction(ventana_principal)
-        self.actionAcero_2.setObjectName(u"actionAcero_2")
+        self.actionGuardar.setObjectName("actionGuardar")
+        self.actionGuardar.setIcon(self._icono("New folder/guardar.png"))
+
         self.actionProyecto = QAction(ventana_principal)
-        self.actionProyecto.setObjectName(u"actionProyecto")
-        self.actionExportar_Word = QAction(ventana_principal)
-        self.actionExportar_Word.setObjectName(u"actionExportar_Word")
+        self.actionProyecto.setObjectName("actionProyecto")
+
+        self.actionSeccion = QAction(ventana_principal)
+        self.actionSeccion.setObjectName("actionSeccion")
+
+        self.actionCalcular = QAction(ventana_principal)
+        self.actionCalcular.setObjectName("actionCalcular")
+        self.actionCalcular.setIcon(self._icono("New folder/calcular.png"))
+
+        self.actionPreferencias = QAction(ventana_principal)
+        self.actionPreferencias.setObjectName("actionPreferencias")
+        self.actionPreferencias.setIcon(self._icono("New folder/preferencias.png"))
+
+        self.actionGuardar_como = QAction(ventana_principal)
+        self.actionGuardar_como.setObjectName("actionGuardar_como")
+        self.actionGuardar_como.setIcon(self._icono("New folder/guardarcomo.png"))
+
+        self.actionSalir = QAction(ventana_principal)
+        self.actionSalir.setObjectName("actionSalir")
+        self.actionSalir.setIcon(self._icono("New folder/salir.png"))
+
+        self.actionExportar_PDF = QAction(ventana_principal)
+        self.actionExportar_PDF.setObjectName("actionExportar_PDF")
+        self.actionExportar_PDF.setIcon(self._icono("New folder/pdf.png"))
+
+        self.actionCapas_de_Fibras = QAction(ventana_principal)
+        self.actionCapas_de_Fibras.setObjectName("actionCapas_de_Fibras")
+
+        self.actionCapas_de_Fibras_2 = QAction(ventana_principal)
+        self.actionCapas_de_Fibras_2.setObjectName("actionCapas_de_Fibras_2")
+        self.actionCapas_de_Fibras_2.setCheckable(True)
+
+        self.actionDiagrama_de_iteracion = QAction(ventana_principal)
+        self.actionDiagrama_de_iteracion.setObjectName("actionDiagrama_de_iteracion")
+
+        self.actionDiagrama_M_C = QAction(ventana_principal)
+        self.actionDiagrama_M_C.setObjectName("actionDiagrama_M_C")
+
         self.actionDiagrama_ASCE = QAction(ventana_principal)
-        self.actionDiagrama_ASCE.setObjectName(u"actionDiagrama_ASCE")
+        self.actionDiagrama_ASCE.setObjectName("actionDiagrama_ASCE")
+
+        self.actionHormig_n_2 = QAction(ventana_principal)
+        self.actionHormig_n_2.setObjectName("actionHormig_n_2")
+
+        self.actionAcero_2 = QAction(ventana_principal)
+        self.actionAcero_2.setObjectName("actionAcero_2")
+
+        self.actionDocumentaci_n = QAction(ventana_principal)
+        self.actionDocumentaci_n.setObjectName("actionDocumentaci_n")
+
+    # ------------------------------------------------------------------
+    # ESTRUCTURA PRINCIPAL
+    # ------------------------------------------------------------------
+    def _crear_central_widget(self, ventana_principal):
         self.centralwidget = QWidget(ventana_principal)
-        self.centralwidget.setObjectName(u"centralwidget")
+        self.centralwidget.setObjectName("centralwidget")
+
         self.verticalLayout_5 = QVBoxLayout(self.centralwidget)
-        self.verticalLayout_5.setObjectName(u"verticalLayout_5")
+        self.verticalLayout_5.setObjectName("verticalLayout_5")
         self.verticalLayout_5.setContentsMargins(0, 0, 0, 0)
+        self.verticalLayout_5.setSpacing(0)
+
         self.frame_2 = QFrame(self.centralwidget)
-        self.frame_2.setObjectName(u"frame_2")
-        self.frame_2.setFrameShape(QFrame.StyledPanel)
-        self.frame_2.setFrameShadow(QFrame.Raised)
+        self.frame_2.setObjectName("frame_2")
+        self.frame_2.setFrameShape(QFrame.NoFrame)
+
         self.horizontalLayout_2 = QHBoxLayout(self.frame_2)
-        self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
-        self.horizontalLayout_2.setContentsMargins(9, 9, 9, 9)
+        self.horizontalLayout_2.setObjectName("horizontalLayout_2")
+        self.horizontalLayout_2.setContentsMargins(10, 8, 10, 8)
+        self.horizontalLayout_2.setSpacing(10)
+
+        self._crear_panel_lateral()
+        self._crear_area_grafica()
+        self._crear_panel_resumen()
+
+        self.verticalLayout_5.addWidget(self.frame_2)
+        ventana_principal.setCentralWidget(self.centralwidget)
+
+    def _crear_panel_lateral(self):
         self.frame = QFrame(self.frame_2)
-        self.frame.setObjectName(u"frame")
-        self.frame.setMinimumSize(QSize(300, 0))
-        self.frame.setMaximumSize(QSize(300, 16777215))
-        self.frame.setFrameShape(QFrame.StyledPanel)
-        self.frame.setFrameShadow(QFrame.Raised)
+        self.frame.setObjectName("frame")
+        self.frame.setMinimumSize(QSize(self.PANEL_ANCHO, 0))
+        self.frame.setMaximumSize(QSize(self.PANEL_ANCHO, 16777215))
+        self.frame.setFrameShape(QFrame.NoFrame)
+
         self.verticalLayout = QVBoxLayout(self.frame)
-        self.verticalLayout.setObjectName(u"verticalLayout")
+        self.verticalLayout.setObjectName("verticalLayout")
         self.verticalLayout.setContentsMargins(0, 0, 0, 0)
-        self.stackedWidget_proyecto = QStackedWidget(self.frame)
-        self.stackedWidget_proyecto.setObjectName(u"stackedWidget_proyecto")
-        self.stackedWidget_proyecto.setMinimumSize(QSize(300, 0))
-        self.stackedWidget_proyecto.setMaximumSize(QSize(300, 16777215))
-        self.pg_definir_proyecto = QWidget()
-        self.pg_definir_proyecto.setObjectName(u"pg_definir_proyecto")
-        self.pg_definir_proyecto.setMinimumSize(QSize(298, 0))
-        self.verticalLayout_7 = QVBoxLayout(self.pg_definir_proyecto)
-        self.verticalLayout_7.setSpacing(0)
-        self.verticalLayout_7.setObjectName(u"verticalLayout_7")
-        self.verticalLayout_7.setContentsMargins(0, 0, 0, 0)
-        self.frame_10 = QFrame(self.pg_definir_proyecto)
-        self.frame_10.setObjectName(u"frame_10")
-        self.frame_10.setMinimumSize(QSize(0, 310))
-        self.frame_10.setFrameShape(QFrame.StyledPanel)
-        self.frame_10.setFrameShadow(QFrame.Raised)
-        self.verticalLayout_8 = QVBoxLayout(self.frame_10)
-        self.verticalLayout_8.setObjectName(u"verticalLayout_8")
-        self.verticalLayout_8.setContentsMargins(0, 0, 0, 0)
-        self.label_9 = QLabel(self.frame_10)
-        self.label_9.setObjectName(u"label_9")
-        self.label_9.setMaximumSize(QSize(16777215, 16))
-        self.label_9.setStyleSheet(u"font: 700 9pt \"Segoe UI\";")
+        self.verticalLayout.setSpacing(8)
 
-        self.verticalLayout_8.addWidget(self.label_9)
-
-        self.groupBox = QGroupBox(self.frame_10)
-        self.groupBox.setObjectName(u"groupBox")
-        self.groupBox.setMinimumSize(QSize(0, 111))
-        self.groupBox.setMaximumSize(QSize(16777215, 111))
-        self.label = QLabel(self.groupBox)
-        self.label.setObjectName(u"label")
-        self.label.setGeometry(QRect(30, 20, 71, 16))
-        self.label_2 = QLabel(self.groupBox)
-        self.label_2.setObjectName(u"label_2")
-        self.label_2.setGeometry(QRect(30, 50, 71, 16))
-        self.label_3 = QLabel(self.groupBox)
-        self.label_3.setObjectName(u"label_3")
-        self.label_3.setGeometry(QRect(30, 80, 71, 16))
-        self.descripcion_proyecto = QLineEdit(self.groupBox)
-        self.descripcion_proyecto.setObjectName(u"descripcion_proyecto")
-        self.descripcion_proyecto.setGeometry(QRect(120, 20, 161, 22))
-        self.descripcion_ingeniero = QLineEdit(self.groupBox)
-        self.descripcion_ingeniero.setObjectName(u"descripcion_ingeniero")
-        self.descripcion_ingeniero.setGeometry(QRect(120, 50, 161, 22))
-        self.descripcion_seccion = QLineEdit(self.groupBox)
-        self.descripcion_seccion.setObjectName(u"descripcion_seccion")
-        self.descripcion_seccion.setGeometry(QRect(120, 80, 161, 22))
-        self.descripcion_seccion.setReadOnly(False)
-
-        self.verticalLayout_8.addWidget(self.groupBox)
-
-        self.groupBox_2 = QGroupBox(self.frame_10)
-        self.groupBox_2.setObjectName(u"groupBox_2")
-        self.groupBox_2.setMinimumSize(QSize(0, 81))
-        self.groupBox_2.setMaximumSize(QSize(16777215, 81))
-        self.label_4 = QLabel(self.groupBox_2)
-        self.label_4.setObjectName(u"label_4")
-        self.label_4.setGeometry(QRect(30, 20, 81, 16))
-        self.label_5 = QLabel(self.groupBox_2)
-        self.label_5.setObjectName(u"label_5")
-        self.label_5.setGeometry(QRect(30, 50, 81, 16))
-        self.proyecto_fc = QLineEdit(self.groupBox_2)
-        self.proyecto_fc.setObjectName(u"proyecto_fc")
-        self.proyecto_fc.setEnabled(False)
-        self.proyecto_fc.setGeometry(QRect(120, 20, 111, 22))
-        self.proyecto_fc.setReadOnly(True)
-        self.proyecto_fy = QLineEdit(self.groupBox_2)
-        self.proyecto_fy.setObjectName(u"proyecto_fy")
-        self.proyecto_fy.setEnabled(False)
-        self.proyecto_fy.setGeometry(QRect(120, 50, 111, 22))
-        self.proyecto_fy.setReadOnly(True)
-        self.label_6 = QLabel(self.groupBox_2)
-        self.label_6.setObjectName(u"label_6")
-        self.label_6.setGeometry(QRect(240, 20, 51, 16))
-        self.label_7 = QLabel(self.groupBox_2)
-        self.label_7.setObjectName(u"label_7")
-        self.label_7.setGeometry(QRect(240, 50, 51, 16))
-
-        self.verticalLayout_8.addWidget(self.groupBox_2)
-
-        self.groupBox_3 = QGroupBox(self.frame_10)
-        self.groupBox_3.setObjectName(u"groupBox_3")
-        self.seccion_analisis = QComboBox(self.groupBox_3)
-        self.seccion_analisis.addItem("")
-        self.seccion_analisis.addItem("")
-        self.seccion_analisis.setObjectName(u"seccion_analisis")
-        self.seccion_analisis.setGeometry(QRect(120, 20, 111, 22))
-        self.label_8 = QLabel(self.groupBox_3)
-        self.label_8.setObjectName(u"label_8")
-        self.label_8.setGeometry(QRect(30, 20, 81, 16))
-        self.direccion_analisis = QComboBox(self.groupBox_3)
-        self.direccion_analisis.addItem("")
-        self.direccion_analisis.addItem("")
-        self.direccion_analisis.setObjectName(u"direccion_analisis")
-        self.direccion_analisis.setGeometry(QRect(120, 50, 111, 22))
-        self.label_17 = QLabel(self.groupBox_3)
-        self.label_17.setObjectName(u"label_17")
-        self.label_17.setGeometry(QRect(30, 50, 81, 16))
-
-        self.verticalLayout_8.addWidget(self.groupBox_3)
-
-
-        self.verticalLayout_7.addWidget(self.frame_10)
-
-        self.frame_9 = QFrame(self.pg_definir_proyecto)
-        self.frame_9.setObjectName(u"frame_9")
-        self.frame_9.setFrameShape(QFrame.StyledPanel)
-        self.frame_9.setFrameShadow(QFrame.Raised)
-        self.verticalLayout_9 = QVBoxLayout(self.frame_9)
-        self.verticalLayout_9.setObjectName(u"verticalLayout_9")
-        self.verticalLayout_9.setContentsMargins(0, 0, 0, 0)
-        self.stackedWidget = QStackedWidget(self.frame_9)
-        self.stackedWidget.setObjectName(u"stackedWidget")
-        self.pg_p_columna = QWidget()
-        self.pg_p_columna.setObjectName(u"pg_p_columna")
-        self.groupBox_5 = QGroupBox(self.pg_p_columna)
-        self.groupBox_5.setObjectName(u"groupBox_5")
-        self.groupBox_5.setGeometry(QRect(0, 10, 295, 111))
-        self.label_19 = QLabel(self.groupBox_5)
-        self.label_19.setObjectName(u"label_19")
-        self.label_19.setGeometry(QRect(30, 20, 81, 16))
-        self.label_20 = QLabel(self.groupBox_5)
-        self.label_20.setObjectName(u"label_20")
-        self.label_20.setGeometry(QRect(30, 50, 81, 16))
-        self.columna_area_gruesa = QLineEdit(self.groupBox_5)
-        self.columna_area_gruesa.setObjectName(u"columna_area_gruesa")
-        self.columna_area_gruesa.setEnabled(False)
-        self.columna_area_gruesa.setGeometry(QRect(120, 20, 111, 22))
-        self.columna_area_gruesa.setReadOnly(True)
-        self.columna_total_as = QLineEdit(self.groupBox_5)
-        self.columna_total_as.setObjectName(u"columna_total_as")
-        self.columna_total_as.setEnabled(False)
-        self.columna_total_as.setGeometry(QRect(120, 50, 111, 22))
-        self.columna_total_as.setReadOnly(True)
-        self.label_21 = QLabel(self.groupBox_5)
-        self.label_21.setObjectName(u"label_21")
-        self.label_21.setGeometry(QRect(240, 20, 51, 16))
-        self.label_23 = QLabel(self.groupBox_5)
-        self.label_23.setObjectName(u"label_23")
-        self.label_23.setGeometry(QRect(240, 50, 51, 16))
-        self.label_30 = QLabel(self.groupBox_5)
-        self.label_30.setObjectName(u"label_30")
-        self.label_30.setGeometry(QRect(240, 80, 51, 16))
-        self.label_31 = QLabel(self.groupBox_5)
-        self.label_31.setObjectName(u"label_31")
-        self.label_31.setGeometry(QRect(30, 80, 81, 16))
-        self.columna_rho = QLineEdit(self.groupBox_5)
-        self.columna_rho.setObjectName(u"columna_rho")
-        self.columna_rho.setEnabled(False)
-        self.columna_rho.setGeometry(QRect(120, 80, 111, 22))
-        self.columna_rho.setReadOnly(True)
-        self.stackedWidget.addWidget(self.pg_p_columna)
-        self.pg_p_viga = QWidget()
-        self.pg_p_viga.setObjectName(u"pg_p_viga")
-        self.groupBox_4 = QGroupBox(self.pg_p_viga)
-        self.groupBox_4.setObjectName(u"groupBox_4")
-        self.groupBox_4.setGeometry(QRect(0, 10, 295, 171))
-        self.label_11 = QLabel(self.groupBox_4)
-        self.label_11.setObjectName(u"label_11")
-        self.label_11.setGeometry(QRect(30, 20, 81, 16))
-        self.label_12 = QLabel(self.groupBox_4)
-        self.label_12.setObjectName(u"label_12")
-        self.label_12.setGeometry(QRect(30, 50, 81, 16))
-        self.viga_area_gruesa = QLineEdit(self.groupBox_4)
-        self.viga_area_gruesa.setObjectName(u"viga_area_gruesa")
-        self.viga_area_gruesa.setGeometry(QRect(120, 20, 111, 22))
-        self.viga_area_gruesa.setReadOnly(True)
-        self.viga_as_sup = QLineEdit(self.groupBox_4)
-        self.viga_as_sup.setObjectName(u"viga_as_sup")
-        self.viga_as_sup.setGeometry(QRect(120, 50, 111, 22))
-        self.viga_as_sup.setReadOnly(True)
-        self.label_13 = QLabel(self.groupBox_4)
-        self.label_13.setObjectName(u"label_13")
-        self.label_13.setGeometry(QRect(240, 20, 51, 16))
-        self.label_14 = QLabel(self.groupBox_4)
-        self.label_14.setObjectName(u"label_14")
-        self.label_14.setGeometry(QRect(240, 50, 51, 16))
-        self.label_16 = QLabel(self.groupBox_4)
-        self.label_16.setObjectName(u"label_16")
-        self.label_16.setGeometry(QRect(30, 80, 81, 16))
-        self.viga_as_inf = QLineEdit(self.groupBox_4)
-        self.viga_as_inf.setObjectName(u"viga_as_inf")
-        self.viga_as_inf.setGeometry(QRect(120, 80, 111, 22))
-        self.viga_as_inf.setReadOnly(True)
-        self.label_15 = QLabel(self.groupBox_4)
-        self.label_15.setObjectName(u"label_15")
-        self.label_15.setGeometry(QRect(240, 80, 51, 16))
-        self.viga_rho_inf = QLineEdit(self.groupBox_4)
-        self.viga_rho_inf.setObjectName(u"viga_rho_inf")
-        self.viga_rho_inf.setGeometry(QRect(120, 140, 111, 22))
-        self.viga_rho_inf.setReadOnly(True)
-        self.viga_rho_sup = QLineEdit(self.groupBox_4)
-        self.viga_rho_sup.setObjectName(u"viga_rho_sup")
-        self.viga_rho_sup.setGeometry(QRect(120, 110, 111, 22))
-        self.viga_rho_sup.setReadOnly(True)
-        self.label_33 = QLabel(self.groupBox_4)
-        self.label_33.setObjectName(u"label_33")
-        self.label_33.setGeometry(QRect(240, 110, 51, 16))
-        self.label_34 = QLabel(self.groupBox_4)
-        self.label_34.setObjectName(u"label_34")
-        self.label_34.setGeometry(QRect(30, 110, 81, 16))
-        self.label_45 = QLabel(self.groupBox_4)
-        self.label_45.setObjectName(u"label_45")
-        self.label_45.setGeometry(QRect(30, 140, 81, 16))
-        self.label_46 = QLabel(self.groupBox_4)
-        self.label_46.setObjectName(u"label_46")
-        self.label_46.setGeometry(QRect(240, 140, 51, 16))
-        self.stackedWidget.addWidget(self.pg_p_viga)
-
-        self.verticalLayout_9.addWidget(self.stackedWidget)
-
-
-        self.verticalLayout_7.addWidget(self.frame_9)
-
-        self.stackedWidget_proyecto.addWidget(self.pg_definir_proyecto)
-        self.pg_definir_seccion = QWidget()
-        self.pg_definir_seccion.setObjectName(u"pg_definir_seccion")
-        self.verticalLayout_2 = QVBoxLayout(self.pg_definir_seccion)
-        self.verticalLayout_2.setObjectName(u"verticalLayout_2")
-        self.verticalLayout_2.setContentsMargins(0, 0, 0, 0)
-        self.frame_3 = QFrame(self.pg_definir_seccion)
-        self.frame_3.setObjectName(u"frame_3")
-        self.frame_3.setMinimumSize(QSize(0, 50))
-        self.frame_3.setFrameShape(QFrame.StyledPanel)
-        self.frame_3.setFrameShadow(QFrame.Raised)
-        self.label_10 = QLabel(self.frame_3)
-        self.label_10.setObjectName(u"label_10")
-        self.label_10.setGeometry(QRect(1, 1, 111, 16))
-        self.label_10.setStyleSheet(u"font: 700 9pt \"Segoe UI\";")
-        self.texto_seccion = QLabel(self.frame_3)
-        self.texto_seccion.setObjectName(u"texto_seccion")
-        self.texto_seccion.setGeometry(QRect(100, 20, 101, 21))
-        font = QFont()
-        font.setBold(True)
-        self.texto_seccion.setFont(font)
-        self.texto_seccion.setTextFormat(Qt.AutoText)
-        self.texto_seccion.setAlignment(Qt.AlignCenter)
-
-        self.verticalLayout_2.addWidget(self.frame_3)
-
-        self.frame_4 = QFrame(self.pg_definir_seccion)
-        self.frame_4.setObjectName(u"frame_4")
-        self.frame_4.setFrameShape(QFrame.StyledPanel)
-        self.frame_4.setFrameShadow(QFrame.Raised)
-        self.verticalLayout_3 = QVBoxLayout(self.frame_4)
-        self.verticalLayout_3.setSpacing(6)
-        self.verticalLayout_3.setObjectName(u"verticalLayout_3")
-        self.verticalLayout_3.setContentsMargins(0, 0, 0, 0)
-        self.stackedWidget_seccion = QStackedWidget(self.frame_4)
-        self.stackedWidget_seccion.setObjectName(u"stackedWidget_seccion")
-        self.stackedWidget_seccion.setMinimumSize(QSize(0, 0))
-        self.pg_columna = QWidget()
-        self.pg_columna.setObjectName(u"pg_columna")
-        self.verticalLayout_4 = QVBoxLayout(self.pg_columna)
-        self.verticalLayout_4.setObjectName(u"verticalLayout_4")
-        self.verticalLayout_4.setContentsMargins(0, 0, 0, 0)
-        self.frame_6 = QFrame(self.pg_columna)
-        self.frame_6.setObjectName(u"frame_6")
-        self.frame_6.setFrameShape(QFrame.StyledPanel)
-        self.frame_6.setFrameShadow(QFrame.Raised)
-        self.horizontalLayout_3 = QHBoxLayout(self.frame_6)
-        self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
-        self.horizontalLayout_3.setContentsMargins(0, 0, 0, 0)
-        self.scrollArea = QScrollArea(self.frame_6)
-        self.scrollArea.setObjectName(u"scrollArea")
-        self.scrollArea.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
-        self.scrollArea.setSizeAdjustPolicy(QAbstractScrollArea.AdjustIgnored)
-        self.scrollArea.setWidgetResizable(True)
-        self.scrollAreaWidgetContents = QWidget()
-        self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, -187, 277, 590))
-        self.scrollAreaWidgetContents.setMinimumSize(QSize(0, 590))
-        self.groupBox_8 = QGroupBox(self.scrollAreaWidgetContents)
-        self.groupBox_8.setObjectName(u"groupBox_8")
-        self.groupBox_8.setGeometry(QRect(10, 10, 255, 55))
-        self.label_18 = QLabel(self.groupBox_8)
-        self.label_18.setObjectName(u"label_18")
-        self.label_18.setGeometry(QRect(30, 20, 61, 16))
-        self.disenar_columna_nombre = QLineEdit(self.groupBox_8)
-        self.disenar_columna_nombre.setObjectName(u"disenar_columna_nombre")
-        self.disenar_columna_nombre.setEnabled(False)
-        self.disenar_columna_nombre.setGeometry(QRect(140, 20, 101, 22))
-        self.disenar_columna_nombre.setReadOnly(True)
-        self.groupBox_10 = QGroupBox(self.scrollAreaWidgetContents)
-        self.groupBox_10.setObjectName(u"groupBox_10")
-        self.groupBox_10.setGeometry(QRect(10, 70, 255, 85))
-        self.label_24 = QLabel(self.groupBox_10)
-        self.label_24.setObjectName(u"label_24")
-        self.label_24.setGeometry(QRect(30, 20, 61, 16))
-        self.label_25 = QLabel(self.groupBox_10)
-        self.label_25.setObjectName(u"label_25")
-        self.label_25.setGeometry(QRect(30, 50, 61, 16))
-        self.label_26 = QLabel(self.groupBox_10)
-        self.label_26.setObjectName(u"label_26")
-        self.label_26.setGeometry(QRect(230, 20, 21, 16))
-        self.label_27 = QLabel(self.groupBox_10)
-        self.label_27.setObjectName(u"label_27")
-        self.label_27.setGeometry(QRect(230, 50, 21, 16))
-        self.disenar_columna_base = QLineEdit(self.groupBox_10)
-        self.disenar_columna_base.setObjectName(u"disenar_columna_base")
-        self.disenar_columna_base.setGeometry(QRect(140, 20, 81, 22))
-        self.disenar_columna_altura = QLineEdit(self.groupBox_10)
-        self.disenar_columna_altura.setObjectName(u"disenar_columna_altura")
-        self.disenar_columna_altura.setGeometry(QRect(140, 50, 81, 22))
-        self.groupBox_13 = QGroupBox(self.scrollAreaWidgetContents)
-        self.groupBox_13.setObjectName(u"groupBox_13")
-        self.groupBox_13.setGeometry(QRect(10, 220, 255, 145))
-        self.label_35 = QLabel(self.groupBox_13)
-        self.label_35.setObjectName(u"label_35")
-        self.label_35.setGeometry(QRect(30, 20, 101, 16))
-        self.disenar_columna_varillasX_2 = QLineEdit(self.groupBox_13)
-        self.disenar_columna_varillasX_2.setObjectName(u"disenar_columna_varillasX_2")
-        self.disenar_columna_varillasX_2.setGeometry(QRect(140, 20, 81, 22))
-        self.label_38 = QLabel(self.groupBox_13)
-        self.label_38.setObjectName(u"label_38")
-        self.label_38.setGeometry(QRect(30, 50, 101, 16))
-        self.disenar_columna_varillasY_2 = QLineEdit(self.groupBox_13)
-        self.disenar_columna_varillasY_2.setObjectName(u"disenar_columna_varillasY_2")
-        self.disenar_columna_varillasY_2.setGeometry(QRect(140, 50, 81, 22))
-        self.label_39 = QLabel(self.groupBox_13)
-        self.label_39.setObjectName(u"label_39")
-        self.label_39.setGeometry(QRect(30, 80, 101, 16))
-        self.label_40 = QLabel(self.groupBox_13)
-        self.label_40.setObjectName(u"label_40")
-        self.label_40.setGeometry(QRect(230, 80, 21, 16))
-        self.label_47 = QLabel(self.groupBox_13)
-        self.label_47.setObjectName(u"label_47")
-        self.label_47.setGeometry(QRect(230, 110, 21, 16))
-        self.label_48 = QLabel(self.groupBox_13)
-        self.label_48.setObjectName(u"label_48")
-        self.label_48.setGeometry(QRect(30, 110, 111, 16))
-        self.disenar_columna_diametro_longitudinal_2 = QComboBox(self.groupBox_13)
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.addItem("")
-        self.disenar_columna_diametro_longitudinal_2.setObjectName(u"disenar_columna_diametro_longitudinal_2")
-        self.disenar_columna_diametro_longitudinal_2.setGeometry(QRect(140, 80, 81, 22))
-        self.disenar_columna_diametro_longitudinal_2.setEditable(True)
-        self.disenar_columna_diametro_longitudinal_esq = QComboBox(self.groupBox_13)
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.addItem("")
-        self.disenar_columna_diametro_longitudinal_esq.setObjectName(u"disenar_columna_diametro_longitudinal_esq")
-        self.disenar_columna_diametro_longitudinal_esq.setGeometry(QRect(140, 110, 81, 22))
-        self.disenar_columna_diametro_longitudinal_esq.setEditable(True)
-        self.groupBox_11 = QGroupBox(self.scrollAreaWidgetContents)
-        self.groupBox_11.setObjectName(u"groupBox_11")
-        self.groupBox_11.setGeometry(QRect(10, 160, 255, 55))
-        self.label_28 = QLabel(self.groupBox_11)
-        self.label_28.setObjectName(u"label_28")
-        self.label_28.setGeometry(QRect(30, 20, 61, 16))
-        self.label_29 = QLabel(self.groupBox_11)
-        self.label_29.setObjectName(u"label_29")
-        self.label_29.setGeometry(QRect(230, 20, 21, 16))
-        self.disenar_columna_recubrimiento = QLineEdit(self.groupBox_11)
-        self.disenar_columna_recubrimiento.setObjectName(u"disenar_columna_recubrimiento")
-        self.disenar_columna_recubrimiento.setGeometry(QRect(140, 20, 81, 22))
-        self.groupBox_14 = QGroupBox(self.scrollAreaWidgetContents)
-        self.groupBox_14.setObjectName(u"groupBox_14")
-        self.groupBox_14.setGeometry(QRect(10, 370, 255, 145))
-        self.label_36 = QLabel(self.groupBox_14)
-        self.label_36.setObjectName(u"label_36")
-        self.label_36.setGeometry(QRect(30, 20, 101, 16))
-        self.disenar_columna_ramalesX = QLineEdit(self.groupBox_14)
-        self.disenar_columna_ramalesX.setObjectName(u"disenar_columna_ramalesX")
-        self.disenar_columna_ramalesX.setGeometry(QRect(140, 20, 81, 22))
-        self.label_37 = QLabel(self.groupBox_14)
-        self.label_37.setObjectName(u"label_37")
-        self.label_37.setGeometry(QRect(30, 50, 101, 16))
-        self.disenar_columna_ramalesY = QLineEdit(self.groupBox_14)
-        self.disenar_columna_ramalesY.setObjectName(u"disenar_columna_ramalesY")
-        self.disenar_columna_ramalesY.setGeometry(QRect(140, 50, 81, 22))
-        self.label_41 = QLabel(self.groupBox_14)
-        self.label_41.setObjectName(u"label_41")
-        self.label_41.setGeometry(QRect(30, 80, 111, 16))
-        self.label_42 = QLabel(self.groupBox_14)
-        self.label_42.setObjectName(u"label_42")
-        self.label_42.setGeometry(QRect(230, 80, 21, 16))
-        self.disenar_columna_espaciamiento = QLineEdit(self.groupBox_14)
-        self.disenar_columna_espaciamiento.setObjectName(u"disenar_columna_espaciamiento")
-        self.disenar_columna_espaciamiento.setGeometry(QRect(140, 110, 81, 22))
-        self.label_43 = QLabel(self.groupBox_14)
-        self.label_43.setObjectName(u"label_43")
-        self.label_43.setGeometry(QRect(30, 110, 101, 16))
-        self.label_44 = QLabel(self.groupBox_14)
-        self.label_44.setObjectName(u"label_44")
-        self.label_44.setGeometry(QRect(230, 110, 21, 16))
-        self.disenar_columna_diametro_transversal = QComboBox(self.groupBox_14)
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.addItem("")
-        self.disenar_columna_diametro_transversal.setObjectName(u"disenar_columna_diametro_transversal")
-        self.disenar_columna_diametro_transversal.setGeometry(QRect(140, 80, 81, 22))
-        self.disenar_columna_diametro_transversal.setEditable(True)
-        self.groupBox_6 = QGroupBox(self.scrollAreaWidgetContents)
-        self.groupBox_6.setObjectName(u"groupBox_6")
-        self.groupBox_6.setGeometry(QRect(10, 520, 255, 55))
-        self.disenar_columna_axial = QLineEdit(self.groupBox_6)
-        self.disenar_columna_axial.setObjectName(u"disenar_columna_axial")
-        self.disenar_columna_axial.setGeometry(QRect(140, 20, 81, 22))
-        self.label_49 = QLabel(self.groupBox_6)
-        self.label_49.setObjectName(u"label_49")
-        self.label_49.setGeometry(QRect(30, 20, 101, 16))
-        self.label_50 = QLabel(self.groupBox_6)
-        self.label_50.setObjectName(u"label_50")
-        self.label_50.setGeometry(QRect(230, 20, 21, 16))
-        self.scrollArea.setWidget(self.scrollAreaWidgetContents)
-
-        self.horizontalLayout_3.addWidget(self.scrollArea)
-
-
-        self.verticalLayout_4.addWidget(self.frame_6)
-
-        self.frame_5 = QFrame(self.pg_columna)
-        self.frame_5.setObjectName(u"frame_5")
-        self.frame_5.setMinimumSize(QSize(0, 25))
-        self.frame_5.setMaximumSize(QSize(16777215, 100))
-        self.frame_5.setFrameShape(QFrame.StyledPanel)
-        self.frame_5.setFrameShadow(QFrame.Raised)
-        self.horizontalLayout_4 = QHBoxLayout(self.frame_5)
-        self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
-        self.horizontalLayout_4.setContentsMargins(0, 0, 0, 0)
-        self.btn_calcular_columna = QPushButton(self.frame_5)
-        self.btn_calcular_columna.setObjectName(u"btn_calcular_columna")
-        self.btn_calcular_columna.setMaximumSize(QSize(16777215, 22))
-
-        self.horizontalLayout_4.addWidget(self.btn_calcular_columna)
-
-
-        self.verticalLayout_4.addWidget(self.frame_5)
-
-        self.stackedWidget_seccion.addWidget(self.pg_columna)
-        self.pg_viga = QWidget()
-        self.pg_viga.setObjectName(u"pg_viga")
-        self.verticalLayout_6 = QVBoxLayout(self.pg_viga)
-        self.verticalLayout_6.setObjectName(u"verticalLayout_6")
-        self.verticalLayout_6.setContentsMargins(0, 0, 0, 0)
-        self.frame_7 = QFrame(self.pg_viga)
-        self.frame_7.setObjectName(u"frame_7")
-        self.frame_7.setFrameShape(QFrame.StyledPanel)
-        self.frame_7.setFrameShadow(QFrame.Raised)
-        self.horizontalLayout = QHBoxLayout(self.frame_7)
-        self.horizontalLayout.setObjectName(u"horizontalLayout")
-        self.horizontalLayout.setContentsMargins(0, 0, 0, 0)
-        self.scrollArea_2 = QScrollArea(self.frame_7)
-        self.scrollArea_2.setObjectName(u"scrollArea_2")
-        self.scrollArea_2.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
-        self.scrollArea_2.setSizeAdjustPolicy(QAbstractScrollArea.AdjustIgnored)
-        self.scrollArea_2.setWidgetResizable(True)
-        self.scrollAreaWidgetContents_3 = QWidget()
-        self.scrollAreaWidgetContents_3.setObjectName(u"scrollAreaWidgetContents_3")
-        self.scrollAreaWidgetContents_3.setGeometry(QRect(0, -97, 277, 500))
-        self.scrollAreaWidgetContents_3.setMinimumSize(QSize(0, 500))
-        self.groupBox_18 = QGroupBox(self.scrollAreaWidgetContents_3)
-        self.groupBox_18.setObjectName(u"groupBox_18")
-        self.groupBox_18.setGeometry(QRect(10, 10, 255, 55))
-        self.label_22 = QLabel(self.groupBox_18)
-        self.label_22.setObjectName(u"label_22")
-        self.label_22.setGeometry(QRect(30, 20, 61, 16))
-        self.disenar_viga_nombre = QLineEdit(self.groupBox_18)
-        self.disenar_viga_nombre.setObjectName(u"disenar_viga_nombre")
-        self.disenar_viga_nombre.setEnabled(False)
-        self.disenar_viga_nombre.setGeometry(QRect(140, 20, 101, 22))
-        self.disenar_viga_nombre.setReadOnly(True)
-        self.groupBox_19 = QGroupBox(self.scrollAreaWidgetContents_3)
-        self.groupBox_19.setObjectName(u"groupBox_19")
-        self.groupBox_19.setGeometry(QRect(10, 70, 255, 85))
-        self.label_58 = QLabel(self.groupBox_19)
-        self.label_58.setObjectName(u"label_58")
-        self.label_58.setGeometry(QRect(30, 20, 61, 16))
-        self.label_59 = QLabel(self.groupBox_19)
-        self.label_59.setObjectName(u"label_59")
-        self.label_59.setGeometry(QRect(30, 50, 61, 16))
-        self.label_60 = QLabel(self.groupBox_19)
-        self.label_60.setObjectName(u"label_60")
-        self.label_60.setGeometry(QRect(230, 20, 21, 16))
-        self.label_61 = QLabel(self.groupBox_19)
-        self.label_61.setObjectName(u"label_61")
-        self.label_61.setGeometry(QRect(230, 50, 21, 16))
-        self.disenar_viga_base = QLineEdit(self.groupBox_19)
-        self.disenar_viga_base.setObjectName(u"disenar_viga_base")
-        self.disenar_viga_base.setGeometry(QRect(140, 20, 81, 22))
-        self.disenar_viga_altura = QLineEdit(self.groupBox_19)
-        self.disenar_viga_altura.setObjectName(u"disenar_viga_altura")
-        self.disenar_viga_altura.setGeometry(QRect(140, 50, 81, 22))
-        self.groupBox_21 = QGroupBox(self.scrollAreaWidgetContents_3)
-        self.groupBox_21.setObjectName(u"groupBox_21")
-        self.groupBox_21.setGeometry(QRect(10, 160, 255, 55))
-        self.label_66 = QLabel(self.groupBox_21)
-        self.label_66.setObjectName(u"label_66")
-        self.label_66.setGeometry(QRect(30, 20, 61, 16))
-        self.label_67 = QLabel(self.groupBox_21)
-        self.label_67.setObjectName(u"label_67")
-        self.label_67.setGeometry(QRect(230, 20, 21, 16))
-        self.disenar_viga_recubrimiento = QLineEdit(self.groupBox_21)
-        self.disenar_viga_recubrimiento.setObjectName(u"disenar_viga_recubrimiento")
-        self.disenar_viga_recubrimiento.setGeometry(QRect(140, 20, 81, 22))
-        self.groupBox_20 = QGroupBox(self.scrollAreaWidgetContents_3)
-        self.groupBox_20.setObjectName(u"groupBox_20")
-        self.groupBox_20.setGeometry(QRect(10, 220, 255, 85))
-        self.disenar_viga_varillas_inferior = QLineEdit(self.groupBox_20)
-        self.disenar_viga_varillas_inferior.setObjectName(u"disenar_viga_varillas_inferior")
-        self.disenar_viga_varillas_inferior.setGeometry(QRect(140, 20, 81, 22))
-        self.label_62 = QLabel(self.groupBox_20)
-        self.label_62.setObjectName(u"label_62")
-        self.label_62.setGeometry(QRect(30, 20, 71, 16))
-        self.label_63 = QLabel(self.groupBox_20)
-        self.label_63.setObjectName(u"label_63")
-        self.label_63.setGeometry(QRect(230, 50, 21, 16))
-        self.label_64 = QLabel(self.groupBox_20)
-        self.label_64.setObjectName(u"label_64")
-        self.label_64.setGeometry(QRect(30, 50, 71, 16))
-        self.disenar_viga_diametro_inferior = QComboBox(self.groupBox_20)
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.addItem("")
-        self.disenar_viga_diametro_inferior.setObjectName(u"disenar_viga_diametro_inferior")
-        self.disenar_viga_diametro_inferior.setGeometry(QRect(140, 50, 81, 22))
-        self.disenar_viga_diametro_inferior.setEditable(True)
-        self.groupBox_22 = QGroupBox(self.scrollAreaWidgetContents_3)
-        self.groupBox_22.setObjectName(u"groupBox_22")
-        self.groupBox_22.setGeometry(QRect(10, 310, 255, 85))
-        self.disenar_viga_varillas_superior = QLineEdit(self.groupBox_22)
-        self.disenar_viga_varillas_superior.setObjectName(u"disenar_viga_varillas_superior")
-        self.disenar_viga_varillas_superior.setGeometry(QRect(140, 20, 81, 22))
-        self.label_70 = QLabel(self.groupBox_22)
-        self.label_70.setObjectName(u"label_70")
-        self.label_70.setGeometry(QRect(30, 20, 71, 16))
-        self.label_71 = QLabel(self.groupBox_22)
-        self.label_71.setObjectName(u"label_71")
-        self.label_71.setGeometry(QRect(230, 50, 21, 16))
-        self.label_72 = QLabel(self.groupBox_22)
-        self.label_72.setObjectName(u"label_72")
-        self.label_72.setGeometry(QRect(30, 50, 71, 16))
-        self.disenar_viga_diametro_superior = QComboBox(self.groupBox_22)
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.addItem("")
-        self.disenar_viga_diametro_superior.setObjectName(u"disenar_viga_diametro_superior")
-        self.disenar_viga_diametro_superior.setGeometry(QRect(140, 50, 81, 22))
-        self.disenar_viga_diametro_superior.setEditable(True)
-        self.groupBox_23 = QGroupBox(self.scrollAreaWidgetContents_3)
-        self.groupBox_23.setObjectName(u"groupBox_23")
-        self.groupBox_23.setGeometry(QRect(10, 400, 255, 85))
-        self.label_68 = QLabel(self.groupBox_23)
-        self.label_68.setObjectName(u"label_68")
-        self.label_68.setGeometry(QRect(30, 20, 71, 16))
-        self.label_69 = QLabel(self.groupBox_23)
-        self.label_69.setObjectName(u"label_69")
-        self.label_69.setGeometry(QRect(230, 20, 21, 16))
-        self.label_73 = QLabel(self.groupBox_23)
-        self.label_73.setObjectName(u"label_73")
-        self.label_73.setGeometry(QRect(30, 50, 91, 16))
-        self.disenar_viga_espaciamiento = QLineEdit(self.groupBox_23)
-        self.disenar_viga_espaciamiento.setObjectName(u"disenar_viga_espaciamiento")
-        self.disenar_viga_espaciamiento.setGeometry(QRect(140, 50, 81, 22))
-        self.label_74 = QLabel(self.groupBox_23)
-        self.label_74.setObjectName(u"label_74")
-        self.label_74.setGeometry(QRect(230, 50, 21, 16))
-        self.disenar_viga_diametro_transversal = QComboBox(self.groupBox_23)
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.addItem("")
-        self.disenar_viga_diametro_transversal.setObjectName(u"disenar_viga_diametro_transversal")
-        self.disenar_viga_diametro_transversal.setGeometry(QRect(140, 20, 81, 22))
-        self.disenar_viga_diametro_transversal.setEditable(True)
-        self.scrollArea_2.setWidget(self.scrollAreaWidgetContents_3)
-
-        self.horizontalLayout.addWidget(self.scrollArea_2)
-
-
-        self.verticalLayout_6.addWidget(self.frame_7)
-
-        self.frame_8 = QFrame(self.pg_viga)
-        self.frame_8.setObjectName(u"frame_8")
-        self.frame_8.setMinimumSize(QSize(0, 25))
-        self.frame_8.setFrameShape(QFrame.StyledPanel)
-        self.frame_8.setFrameShadow(QFrame.Raised)
-        self.horizontalLayout_5 = QHBoxLayout(self.frame_8)
-        self.horizontalLayout_5.setObjectName(u"horizontalLayout_5")
-        self.horizontalLayout_5.setContentsMargins(0, 0, 0, 0)
-        self.btn_calcular_viga = QPushButton(self.frame_8)
-        self.btn_calcular_viga.setObjectName(u"btn_calcular_viga")
-        self.btn_calcular_viga.setMaximumSize(QSize(16777215, 22))
-
-        self.horizontalLayout_5.addWidget(self.btn_calcular_viga)
-
-
-        self.verticalLayout_6.addWidget(self.frame_8)
-
-        self.stackedWidget_seccion.addWidget(self.pg_viga)
-
-        self.verticalLayout_3.addWidget(self.stackedWidget_seccion)
-
-
-        self.verticalLayout_2.addWidget(self.frame_4)
-
-        self.stackedWidget_proyecto.addWidget(self.pg_definir_seccion)
-
-        self.verticalLayout.addWidget(self.stackedWidget_proyecto)
-
+        self._crear_encabezado_lateral()
+        self._crear_contenido_lateral()
+        self._crear_botones_calculo()
 
         self.horizontalLayout_2.addWidget(self.frame)
 
-        self.cuadricula_seccion = QWidget(self.frame_2)
-        self.cuadricula_seccion.setObjectName(u"cuadricula_seccion")
+    def _crear_encabezado_lateral(self):
+        self.frame_encabezado_lateral = QFrame(self.frame)
+        self.frame_encabezado_lateral.setObjectName("frame_encabezado_lateral")
 
-        self.horizontalLayout_2.addWidget(self.cuadricula_seccion)
+        encabezado = QVBoxLayout(self.frame_encabezado_lateral)
+        encabezado.setContentsMargins(self.MARGEN_LATERAL_IZQ, 4, self.MARGEN_LATERAL_DER, 0)
+        encabezado.setSpacing(4)
 
+        self.label_10 = self._titulo("DEFINICIÓN DE LA SECCIÓN")
+        encabezado.addWidget(self.label_10)
 
-        self.verticalLayout_5.addWidget(self.frame_2)
+        self.groupBox_3 = QFrame(self.frame_encabezado_lateral)
+        self.groupBox_3.setObjectName("groupBox_3")
+        grid = self._form_layout(self.groupBox_3, margins=(8, 6, 8, 6))
 
-        ventana_principal.setCentralWidget(self.centralwidget)
+        self.label_8 = QLabel(self.groupBox_3)
+        self.label_8.setObjectName("label_8")
+        self.seccion_analisis = QComboBox(self.groupBox_3)
+        self.seccion_analisis.setObjectName("seccion_analisis")
+        self.seccion_analisis.setMinimumWidth(self.COMBO_ANCHO)
+        self.seccion_analisis.setMaximumWidth(self.COMBO_ANCHO)
+        self.seccion_analisis.addItems(["", ""])
+        self._add_form_row(grid, 0, self.label_8, self.seccion_analisis)
+
+        self.label_17 = QLabel(self.groupBox_3)
+        self.label_17.setObjectName("label_17")
+        self.direccion_analisis = QComboBox(self.groupBox_3)
+        self.direccion_analisis.setObjectName("direccion_analisis")
+        self.direccion_analisis.setMinimumWidth(self.COMBO_ANCHO)
+        self.direccion_analisis.setMaximumWidth(self.COMBO_ANCHO)
+        self.direccion_analisis.addItems(["", ""])
+        self._add_form_row(grid, 1, self.label_17, self.direccion_analisis)
+
+        encabezado.addWidget(self.groupBox_3)
+        self.verticalLayout.addWidget(self.frame_encabezado_lateral)
+
+    def _crear_contenido_lateral(self):
+        self.scrollArea = QScrollArea(self.frame)
+        self.scrollArea.setObjectName("scrollArea")
+        self.scrollArea.setWidgetResizable(True)
+        self.scrollArea.setFrameShape(QFrame.NoFrame)
+        self.scrollArea.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.scrollArea.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+        self.scrollAreaWidgetContents = QWidget()
+        self.scrollAreaWidgetContents.setObjectName("scrollAreaWidgetContents")
+        self.scrollAreaWidgetContents.setSizePolicy(
+            QSizePolicy.Ignored,
+            QSizePolicy.Preferred,
+        )
+        contenido = QVBoxLayout(self.scrollAreaWidgetContents)
+        contenido.setObjectName("layout_scroll_lateral")
+        contenido.setContentsMargins(
+            self.MARGEN_LATERAL_IZQ,
+            0,
+            self.MARGEN_LATERAL_DER,
+            0,
+        )
+        contenido.setSpacing(10)
+
+        self._crear_informacion_general(contenido)
+
+        self.stackedWidget_seccion = CurrentPageStackedWidget(self.scrollAreaWidgetContents)
+        self.stackedWidget_seccion.setObjectName("stackedWidget_seccion")
+        self.stackedWidget_seccion.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self._crear_seccion_columna()
+        self._crear_seccion_viga()
+        contenido.addWidget(self.stackedWidget_seccion)
+
+        contenido.addItem(QSpacerItem(20, 20, QSizePolicy.Minimum, QSizePolicy.Expanding))
+        self.scrollArea.setWidget(self.scrollAreaWidgetContents)
+        self.verticalLayout.addWidget(self.scrollArea, 1)
+
+    def _crear_informacion_general(self, parent_layout):
+        self.groupBox = QFrame(self.scrollAreaWidgetContents)
+        self.groupBox.setObjectName("groupBox")
+        caja = self._card_layout(self.groupBox, "Información general")
+        grid = self._form_layout(caja)
+
+        self.label = QLabel(caja)
+        self.label.setObjectName("label")
+        self.proyecto_nombre = self._line_edit("proyecto_nombre", caja)
+        self._add_form_row(grid, 0, self.label, self.proyecto_nombre)
+
+        self.label_2 = QLabel(caja)
+        self.label_2.setObjectName("label_2")
+        self.proyecto_ingeniero = self._line_edit("proyecto_ingeniero", caja)
+        self._add_form_row(grid, 1, self.label_2, self.proyecto_ingeniero)
+
+        self.label_3 = QLabel(caja)
+        self.label_3.setObjectName("label_3")
+        self.proyecto_seccion = self._line_edit("proyecto_seccion", caja)
+        self._add_form_row(grid, 2, self.label_3, self.proyecto_seccion)
+
+        self.disenar_columna_nombre = self.proyecto_seccion
+        self.disenar_viga_nombre = self.proyecto_seccion
+        parent_layout.addWidget(self.groupBox)
+
+    def _crear_botones_calculo(self):
+        self.stackedWidget_botones = QStackedWidget(self.frame)
+        self.stackedWidget_botones.setObjectName("stackedWidget_botones")
+        self.stackedWidget_botones.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Fixed,
+        )
+
+        # El botón está fuera del QScrollArea; se descuenta el ancho real
+        # del scrollbar para alinearlo con los groupBox del panel izquierdo.
+        margen_derecho_boton = (
+            self.MARGEN_LATERAL_DER
+            + self.scrollArea.verticalScrollBar().sizeHint().width()
+        )
+
+        self.pg_boton_columna = QWidget()
+        layout_col = QHBoxLayout(self.pg_boton_columna)
+        layout_col.setContentsMargins(
+            self.MARGEN_LATERAL_IZQ,
+            0,
+            margen_derecho_boton,
+            0,
+        )
+        self.btn_calcular_columna = QPushButton(self.pg_boton_columna)
+        self.btn_calcular_columna.setObjectName("btn_calcular_columna")
+        self.btn_calcular_columna.setMinimumHeight(34)
+        self.btn_calcular_columna.setMaximumHeight(34)
+        layout_col.addWidget(self.btn_calcular_columna)
+        self.stackedWidget_botones.addWidget(self.pg_boton_columna)
+
+        self.pg_boton_viga = QWidget()
+        layout_vig = QHBoxLayout(self.pg_boton_viga)
+        layout_vig.setContentsMargins(
+            self.MARGEN_LATERAL_IZQ,
+            0,
+            margen_derecho_boton,
+            0,
+        )
+        self.btn_calcular_viga = QPushButton(self.pg_boton_viga)
+        self.btn_calcular_viga.setObjectName("btn_calcular_viga")
+        self.btn_calcular_viga.setMinimumHeight(34)
+        self.btn_calcular_viga.setMaximumHeight(34)
+        layout_vig.addWidget(self.btn_calcular_viga)
+        self.stackedWidget_botones.addWidget(self.pg_boton_viga)
+
+        self.verticalLayout.addWidget(self.stackedWidget_botones)
+
+    def _crear_area_grafica(self):
+        self.frame_central = QFrame(self.frame_2)
+        self.frame_central.setObjectName("frame_central")
+        self.frame_central.setFrameShape(QFrame.NoFrame)
+        self.frame_central.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        layout = QVBoxLayout(self.frame_central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        self.frame_vista = QFrame(self.frame_central)
+        self.frame_vista.setObjectName("frame_vista")
+        self.frame_vista.setFrameShape(QFrame.StyledPanel)
+
+        vista_layout = QVBoxLayout(self.frame_vista)
+        vista_layout.setContentsMargins(8, 8, 8, 8)
+        vista_layout.setSpacing(0)
+
+        self.cuadricula_seccion = QWidget(self.frame_vista)
+        self.cuadricula_seccion.setObjectName("cuadricula_seccion")
+        self.cuadricula_seccion.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        vista_layout.addWidget(self.cuadricula_seccion, 1)
+
+        layout.addWidget(self.frame_vista, 1)
+        self.horizontalLayout_2.addWidget(self.frame_central, 1)
+
+    # ------------------------------------------------------------------
+    # PANEL DERECHO / RESUMEN
+    # ------------------------------------------------------------------
+    def _crear_panel_resumen(self):
+        self.frame_resumen_wrapper = QFrame(self.frame_2)
+        self.frame_resumen_wrapper.setObjectName("frame_resumen_wrapper")
+        self.frame_resumen_wrapper.setMinimumWidth(self.PANEL_RESUMEN_ANCHO)
+        self.frame_resumen_wrapper.setMaximumWidth(self.PANEL_RESUMEN_ANCHO)
+        self.frame_resumen_wrapper.setFrameShape(QFrame.NoFrame)
+
+        wrapper_layout = QHBoxLayout(self.frame_resumen_wrapper)
+        wrapper_layout.setContentsMargins(0, 0, 0, 0)
+        wrapper_layout.setSpacing(0)
+
+        self.frame_resumen = QFrame(self.frame_resumen_wrapper)
+        self.frame_resumen.setObjectName("frame_resumen")
+        self.frame_resumen.setMinimumWidth(self.PANEL_RESUMEN_ANCHO)
+        self.frame_resumen.setMaximumWidth(self.PANEL_RESUMEN_ANCHO)
+        self.frame_resumen.setFrameShape(QFrame.NoFrame)
+
+        layout = QVBoxLayout(self.frame_resumen)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+
+        self._crear_encabezado_resumen(layout)
+        self._crear_scroll_resumen(layout)
+        self._crear_panel_resumen_colapsado(wrapper_layout)
+
+        wrapper_layout.addWidget(self.frame_resumen)
+        self.horizontalLayout_2.addWidget(self.frame_resumen_wrapper)
+
+        self.btn_ocultar_resumen.clicked.connect(lambda: self.set_panel_resumen_visible(False))
+        self.btn_mostrar_resumen.clicked.connect(lambda: self.set_panel_resumen_visible(True))
+
+    def _crear_encabezado_resumen(self, parent_layout):
+        self.frame_resumen_header = QFrame(self.frame_resumen)
+        self.frame_resumen_header.setObjectName("frame_resumen_header")
+
+        header_layout = QHBoxLayout(self.frame_resumen_header)
+        header_layout.setContentsMargins(8, 4, 0, 0)
+        header_layout.setSpacing(6)
+
+        self.label_resumen_titulo = self._titulo("Resumen de la sección")
+        header_layout.addWidget(self.label_resumen_titulo, 1)
+
+        self.btn_ocultar_resumen = QToolButton(self.frame_resumen_header)
+        self.btn_ocultar_resumen.setObjectName("btn_ocultar_resumen")
+        self.btn_ocultar_resumen.setAutoRaise(True)
+        self.btn_ocultar_resumen.setCursor(Qt.PointingHandCursor)
+        self.btn_ocultar_resumen.setMinimumSize(QSize(26, 24))
+        self.btn_ocultar_resumen.setMaximumSize(QSize(26, 24))
+        header_layout.addWidget(self.btn_ocultar_resumen)
+
+        parent_layout.addWidget(self.frame_resumen_header)
+
+    def _crear_scroll_resumen(self, parent_layout):
+        self.scrollArea_resumen = QScrollArea(self.frame_resumen)
+        self.scrollArea_resumen.setObjectName("scrollArea_resumen")
+        self.scrollArea_resumen.setWidgetResizable(True)
+        self.scrollArea_resumen.setFrameShape(QFrame.NoFrame)
+        self.scrollArea_resumen.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.scrollArea_resumen.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+        self.frame_resumen_contenido = QWidget()
+        self.frame_resumen_contenido.setObjectName("frame_resumen_contenido")
+        self._summary_rows = {}
+        self.layout_resumen_contenido = QVBoxLayout(self.frame_resumen_contenido)
+        self.layout_resumen_contenido.setContentsMargins(8, 0, 8, 8)
+        self.layout_resumen_contenido.setSpacing(10)
+
+        self._crear_materiales_resumen()
+        self._crear_dimensiones_resumen()
+        self._crear_refuerzo_longitudinal_resumen()
+        self._crear_refuerzo_transversal_resumen()
+        self._crear_propiedades_resumen()
+
+        self.layout_resumen_contenido.addStretch(1)
+        self.scrollArea_resumen.setWidget(self.frame_resumen_contenido)
+        parent_layout.addWidget(self.scrollArea_resumen, 1)
+
+    def _crear_materiales_resumen(self):
+        self.groupBox_2 = self._crear_card_resumen("Materiales")
+        grid = self._form_layout(self.groupBox_2.contenido)
+
+        self.label_4 = QLabel(self.groupBox_2)
+        self.label_4.setObjectName("label_4")
+        self.proyecto_fc = self._value_label("proyecto_fc", self.groupBox_2, suffix="kg/cm²")
+        self.label_6 = QLabel(self.groupBox_2)
+        self.label_6.setObjectName("label_6")
+        self.label_6.hide()
+        self._add_summary_row(grid, 0, self.label_4, self.proyecto_fc)
+
+        self.label_5 = QLabel(self.groupBox_2)
+        self.label_5.setObjectName("label_5")
+        self.proyecto_fy = self._value_label("proyecto_fy", self.groupBox_2, suffix="kg/cm²")
+        self.label_7 = QLabel(self.groupBox_2)
+        self.label_7.setObjectName("label_7")
+        self.label_7.hide()
+        self._add_summary_row(grid, 1, self.label_5, self.proyecto_fy)
+
+        self.layout_resumen_contenido.addWidget(self.groupBox_2)
+
+    def _crear_dimensiones_resumen(self):
+        self.card_dimensiones = self._crear_card_resumen("Dimensiones")
+        grid = self._form_layout(self.card_dimensiones.contenido)
+
+        self.lbl_resumen_b = QLabel(self.card_dimensiones)
+        self.valor_resumen_b = self._value_label("valor_resumen_b", self.card_dimensiones)
+        self._add_summary_row(grid, 0, self.lbl_resumen_b, self.valor_resumen_b)
+
+        self.lbl_resumen_h = QLabel(self.card_dimensiones)
+        self.valor_resumen_h = self._value_label("valor_resumen_h", self.card_dimensiones)
+        self._add_summary_row(grid, 1, self.lbl_resumen_h, self.valor_resumen_h)
+
+        self.lbl_resumen_ag = QLabel(self.card_dimensiones)
+        self.valor_resumen_ag = self._value_label("valor_resumen_ag", self.card_dimensiones)
+        self._add_summary_row(grid, 2, self.lbl_resumen_ag, self.valor_resumen_ag)
+
+        self.layout_resumen_contenido.addWidget(self.card_dimensiones)
+
+    def _crear_refuerzo_longitudinal_resumen(self):
+        self.card_armado = self._crear_card_resumen("Refuerzo longitudinal")
+        grid = self._form_layout(self.card_armado.contenido)
+
+        self.lbl_resumen_barras = QLabel(self.card_armado)
+        self.valor_resumen_barras = self._value_label("valor_resumen_barras", self.card_armado)
+        self._add_summary_row(grid, 0, self.lbl_resumen_barras, self.valor_resumen_barras)
+
+        self.lbl_resumen_dx = QLabel(self.card_armado)
+        self.valor_resumen_dx = self._value_label("valor_resumen_dx", self.card_armado)
+        self._add_summary_row(grid, 1, self.lbl_resumen_dx, self.valor_resumen_dx)
+
+        self.lbl_resumen_de = QLabel(self.card_armado)
+        self.valor_resumen_de = self._value_label("valor_resumen_de", self.card_armado)
+        self._add_summary_row(grid, 2, self.lbl_resumen_de, self.valor_resumen_de)
+
+        self.lbl_resumen_capas_x = QLabel(self.card_armado)
+        self.valor_resumen_capas_x = self._value_label("valor_resumen_capas_x", self.card_armado)
+        self._add_summary_row(grid, 3, self.lbl_resumen_capas_x, self.valor_resumen_capas_x)
+
+        self.lbl_resumen_capas_y = QLabel(self.card_armado)
+        self.valor_resumen_capas_y = self._value_label("valor_resumen_capas_y", self.card_armado)
+        self._add_summary_row(grid, 4, self.lbl_resumen_capas_y, self.valor_resumen_capas_y)
+
+        self.layout_resumen_contenido.addWidget(self.card_armado)
+
+    def _crear_refuerzo_transversal_resumen(self):
+        self.card_transversal = self._crear_card_resumen("Refuerzo transversal")
+        grid = self._form_layout(self.card_transversal.contenido)
+
+        self.lbl_resumen_ramales_x = QLabel(self.card_transversal)
+        self.valor_resumen_ramales_x = self._value_label("valor_resumen_ramales_x", self.card_transversal)
+        self._add_summary_row(grid, 0, self.lbl_resumen_ramales_x, self.valor_resumen_ramales_x)
+
+        self.lbl_resumen_ramales_y = QLabel(self.card_transversal)
+        self.valor_resumen_ramales_y = self._value_label("valor_resumen_ramales_y", self.card_transversal)
+        self._add_summary_row(grid, 1, self.lbl_resumen_ramales_y, self.valor_resumen_ramales_y)
+
+        self.lbl_resumen_estribo = QLabel(self.card_transversal)
+        self.valor_resumen_estribo = self._value_label("valor_resumen_estribo", self.card_transversal)
+        self._add_summary_row(grid, 2, self.lbl_resumen_estribo, self.valor_resumen_estribo)
+
+        self.lbl_resumen_sep = QLabel(self.card_transversal)
+        self.valor_resumen_sep = self._value_label("valor_resumen_sep", self.card_transversal)
+        self._add_summary_row(grid, 3, self.lbl_resumen_sep, self.valor_resumen_sep)
+
+        self.layout_resumen_contenido.addWidget(self.card_transversal)
+
+    def _crear_propiedades_resumen(self):
+        self.stackedWidget = CurrentPageStackedWidget(self.frame_resumen_contenido)
+        self.stackedWidget.setObjectName("stackedWidget")
+        self.stackedWidget.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self._crear_propiedades_columna()
+        self._crear_propiedades_viga()
+        self.layout_resumen_contenido.addWidget(self.stackedWidget)
+
+    def _crear_panel_resumen_colapsado(self, wrapper_layout):
+        self.frame_resumen_colapsado = QFrame(self.frame_resumen_wrapper)
+        self.frame_resumen_colapsado.setObjectName("frame_resumen_colapsado")
+        self.frame_resumen_colapsado.setMinimumWidth(self.PANEL_RESUMEN_COLAPSADO_ANCHO)
+        self.frame_resumen_colapsado.setMaximumWidth(self.PANEL_RESUMEN_COLAPSADO_ANCHO)
+
+        colapsado_layout = QVBoxLayout(self.frame_resumen_colapsado)
+        colapsado_layout.setContentsMargins(0, 4, 0, 0)
+        colapsado_layout.setSpacing(0)
+
+        self.btn_mostrar_resumen = QToolButton(self.frame_resumen_colapsado)
+        self.btn_mostrar_resumen.setObjectName("btn_mostrar_resumen")
+        self.btn_mostrar_resumen.setAutoRaise(True)
+        self.btn_mostrar_resumen.setCursor(Qt.PointingHandCursor)
+        self.btn_mostrar_resumen.setMinimumSize(QSize(28, 28))
+        self.btn_mostrar_resumen.setMaximumSize(QSize(28, 28))
+        colapsado_layout.addWidget(self.btn_mostrar_resumen, 0, Qt.AlignTop | Qt.AlignHCenter)
+        colapsado_layout.addStretch(1)
+        self.frame_resumen_colapsado.hide()
+
+        wrapper_layout.addWidget(self.frame_resumen_colapsado)
+
+    def set_panel_resumen_visible(self, visible=True):
+        self.frame_resumen.setVisible(visible)
+        self.frame_resumen_colapsado.setVisible(not visible)
+
+        ancho = self.PANEL_RESUMEN_ANCHO if visible else self.PANEL_RESUMEN_COLAPSADO_ANCHO
+        self.frame_resumen_wrapper.setMinimumWidth(ancho)
+        self.frame_resumen_wrapper.setMaximumWidth(ancho)
+
+    # ------------------------------------------------------------------
+    # FORMULARIOS DE COLUMNA Y VIGA
+    # ------------------------------------------------------------------
+    def _crear_seccion_columna(self):
+        self.pg_columna = QWidget()
+        self.pg_columna.setObjectName("pg_columna")
+        self.pg_columna.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        layout = QVBoxLayout(self.pg_columna)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        self._crear_columna_geometria(layout)
+        self._crear_columna_recubrimiento(layout)
+        self._crear_columna_refuerzo_longitudinal(layout)
+        self._crear_columna_refuerzo_transversal(layout)
+        self._crear_columna_carga_axial(layout)
+
+        self.stackedWidget_seccion.addWidget(self.pg_columna)
+
+    def _crear_seccion_viga(self):
+        self.pg_viga = QWidget()
+        self.pg_viga.setObjectName("pg_viga")
+        self.pg_viga.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        layout = QVBoxLayout(self.pg_viga)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        self._crear_viga_geometria(layout)
+        self._crear_viga_recubrimiento(layout)
+        self._crear_viga_refuerzo_inferior(layout)
+        self._crear_viga_refuerzo_superior(layout)
+        self._crear_viga_refuerzo_transversal(layout)
+
+        self.stackedWidget_seccion.addWidget(self.pg_viga)
+
+    def _crear_columna_geometria(self, parent_layout):
+        self.groupBox_10 = QFrame(self.pg_columna)
+        self.groupBox_10.setObjectName("groupBox_10")
+        caja = self._card_layout(self.groupBox_10, "Geometría")
+        grid = self._form_layout(caja)
+
+        self.label_24 = QLabel(caja)
+        self.label_24.setObjectName("label_24")
+        self.columna_base = self._line_edit("columna_base", caja)
+        self.label_26 = QLabel(caja)
+        self.label_26.setObjectName("label_26")
+        self._add_form_row(grid, 0, self.label_24, self.columna_base, self.label_26)
+
+        self.label_25 = QLabel(caja)
+        self.label_25.setObjectName("label_25")
+        self.columna_altura = self._line_edit("columna_altura", caja)
+        self.label_27 = QLabel(caja)
+        self.label_27.setObjectName("label_27")
+        self._add_form_row(grid, 1, self.label_25, self.columna_altura, self.label_27)
+        parent_layout.addWidget(self.groupBox_10)
+
+    def _crear_columna_recubrimiento(self, parent_layout):
+        self.groupBox_11 = QFrame(self.pg_columna)
+        self.groupBox_11.setObjectName("groupBox_11")
+        caja = self._card_layout(self.groupBox_11, "Recubrimiento")
+        grid = self._form_layout(caja)
+
+        self.label_28 = QLabel(caja)
+        self.label_28.setObjectName("label_28")
+        self.columna_recubrimiento = self._line_edit("columna_recubrimiento", caja)
+        self.label_29 = QLabel(caja)
+        self.label_29.setObjectName("label_29")
+        self._add_form_row(grid, 0, self.label_28, self.columna_recubrimiento, self.label_29)
+        parent_layout.addWidget(self.groupBox_11)
+
+    def _crear_columna_refuerzo_longitudinal(self, parent_layout):
+        self.groupBox_13 = QFrame(self.pg_columna)
+        self.groupBox_13.setObjectName("groupBox_13")
+        caja = self._card_layout(self.groupBox_13, "Refuerzo longitudinal")
+        grid = self._form_layout(caja)
+
+        self.label_35 = QLabel(caja)
+        self.label_35.setObjectName("label_35")
+        self.columna_varillas_x = self._line_edit("columna_varillas_x", caja)
+        self._add_form_row(grid, 0, self.label_35, self.columna_varillas_x)
+
+        self.label_38 = QLabel(caja)
+        self.label_38.setObjectName("label_38")
+        self.columna_varillas_y = self._line_edit("columna_varillas_y", caja)
+        self._add_form_row(grid, 1, self.label_38, self.columna_varillas_y)
+
+        self.label_39 = QLabel(caja)
+        self.label_39.setObjectName("label_39")
+        self.columna_diametro_borde = self._combo_diametros("columna_diametro_borde", caja)
+        self.label_40 = QLabel(caja)
+        self.label_40.setObjectName("label_40")
+        self._add_form_row(grid, 2, self.label_39, self.columna_diametro_borde, self.label_40)
+
+        self.label_48 = QLabel(caja)
+        self.label_48.setObjectName("label_48")
+        self.columna_diametro_esquina = self._combo_diametros("columna_diametro_esquina", caja)
+        self.label_47 = QLabel(caja)
+        self.label_47.setObjectName("label_47")
+        self._add_form_row(grid, 3, self.label_48, self.columna_diametro_esquina, self.label_47)
+        parent_layout.addWidget(self.groupBox_13)
+
+    def _crear_columna_refuerzo_transversal(self, parent_layout):
+        self.groupBox_14 = QFrame(self.pg_columna)
+        self.groupBox_14.setObjectName("groupBox_14")
+        caja = self._card_layout(self.groupBox_14, "Refuerzo transversal")
+        grid = self._form_layout(caja)
+
+        self.label_36 = QLabel(caja)
+        self.label_36.setObjectName("label_36")
+        self.columna_ramales_x = self._line_edit("columna_ramales_x", caja)
+        self._add_form_row(grid, 0, self.label_36, self.columna_ramales_x)
+
+        self.label_37 = QLabel(caja)
+        self.label_37.setObjectName("label_37")
+        self.columna_ramales_y = self._line_edit("columna_ramales_y", caja)
+        self._add_form_row(grid, 1, self.label_37, self.columna_ramales_y)
+
+        self.label_41 = QLabel(caja)
+        self.label_41.setObjectName("label_41")
+        self.columna_diametro_estribo = self._combo_diametros("columna_diametro_estribo", caja)
+        self.label_42 = QLabel(caja)
+        self.label_42.setObjectName("label_42")
+        self._add_form_row(grid, 2, self.label_41, self.columna_diametro_estribo, self.label_42)
+
+        self.label_43 = QLabel(caja)
+        self.label_43.setObjectName("label_43")
+        self.columna_espaciamiento_estribo = self._line_edit("columna_espaciamiento_estribo", caja)
+        self.label_44 = QLabel(caja)
+        self.label_44.setObjectName("label_44")
+        self._add_form_row(grid, 3, self.label_43, self.columna_espaciamiento_estribo, self.label_44)
+        parent_layout.addWidget(self.groupBox_14)
+
+    def _crear_columna_carga_axial(self, parent_layout):
+        self.groupBox_6 = QFrame(self.pg_columna)
+        self.groupBox_6.setObjectName("groupBox_6")
+        caja = self._card_layout(self.groupBox_6, "Carga axial")
+        grid = self._form_layout(caja)
+
+        self.label_49 = QLabel(caja)
+        self.label_49.setObjectName("label_49")
+        self.columna_carga_axial = self._line_edit("columna_carga_axial", caja)
+        self.label_50 = QLabel(caja)
+        self.label_50.setObjectName("label_50")
+        self._add_form_row(grid, 0, self.label_49, self.columna_carga_axial, self.label_50)
+        parent_layout.addWidget(self.groupBox_6)
+
+    def _crear_viga_geometria(self, parent_layout):
+        self.groupBox_19 = QFrame(self.pg_viga)
+        self.groupBox_19.setObjectName("groupBox_19")
+        caja = self._card_layout(self.groupBox_19, "Geometría")
+        grid = self._form_layout(caja)
+
+        self.label_58 = QLabel(caja)
+        self.label_58.setObjectName("label_58")
+        self.viga_base = self._line_edit("viga_base", caja)
+        self.label_60 = QLabel(caja)
+        self.label_60.setObjectName("label_60")
+        self._add_form_row(grid, 0, self.label_58, self.viga_base, self.label_60)
+
+        self.label_59 = QLabel(caja)
+        self.label_59.setObjectName("label_59")
+        self.viga_altura = self._line_edit("viga_altura", caja)
+        self.label_61 = QLabel(caja)
+        self.label_61.setObjectName("label_61")
+        self._add_form_row(grid, 1, self.label_59, self.viga_altura, self.label_61)
+        parent_layout.addWidget(self.groupBox_19)
+
+    def _crear_viga_recubrimiento(self, parent_layout):
+        self.groupBox_21 = QFrame(self.pg_viga)
+        self.groupBox_21.setObjectName("groupBox_21")
+        caja = self._card_layout(self.groupBox_21, "Recubrimiento")
+        grid = self._form_layout(caja)
+
+        self.label_66 = QLabel(caja)
+        self.label_66.setObjectName("label_66")
+        self.viga_recubrimiento = self._line_edit("viga_recubrimiento", caja)
+        self.label_67 = QLabel(caja)
+        self.label_67.setObjectName("label_67")
+        self._add_form_row(grid, 0, self.label_66, self.viga_recubrimiento, self.label_67)
+        parent_layout.addWidget(self.groupBox_21)
+
+    def _crear_viga_refuerzo_inferior(self, parent_layout):
+        self.groupBox_20 = QFrame(self.pg_viga)
+        self.groupBox_20.setObjectName("groupBox_20")
+        caja = self._card_layout(self.groupBox_20, "Refuerzo longitudinal inferior")
+        grid = self._form_layout(caja)
+
+        self.label_62 = QLabel(caja)
+        self.label_62.setObjectName("label_62")
+        self.viga_varillas_inferiores = self._line_edit("viga_varillas_inferiores", caja)
+        self._add_form_row(grid, 0, self.label_62, self.viga_varillas_inferiores)
+
+        self.label_64 = QLabel(caja)
+        self.label_64.setObjectName("label_64")
+        self.viga_diametro_inferior = self._combo_diametros("viga_diametro_inferior", caja)
+        self.label_63 = QLabel(caja)
+        self.label_63.setObjectName("label_63")
+        self._add_form_row(grid, 1, self.label_64, self.viga_diametro_inferior, self.label_63)
+        parent_layout.addWidget(self.groupBox_20)
+
+    def _crear_viga_refuerzo_superior(self, parent_layout):
+        self.groupBox_22 = QFrame(self.pg_viga)
+        self.groupBox_22.setObjectName("groupBox_22")
+        caja = self._card_layout(self.groupBox_22, "Refuerzo longitudinal superior")
+        grid = self._form_layout(caja)
+
+        self.label_70 = QLabel(caja)
+        self.label_70.setObjectName("label_70")
+        self.viga_varillas_superiores = self._line_edit("viga_varillas_superiores", caja)
+        self._add_form_row(grid, 0, self.label_70, self.viga_varillas_superiores)
+
+        self.label_72 = QLabel(caja)
+        self.label_72.setObjectName("label_72")
+        self.viga_diametro_superior = self._combo_diametros("viga_diametro_superior", caja)
+        self.label_71 = QLabel(caja)
+        self.label_71.setObjectName("label_71")
+        self._add_form_row(grid, 1, self.label_72, self.viga_diametro_superior, self.label_71)
+        parent_layout.addWidget(self.groupBox_22)
+
+    def _crear_viga_refuerzo_transversal(self, parent_layout):
+        self.groupBox_23 = QFrame(self.pg_viga)
+        self.groupBox_23.setObjectName("groupBox_23")
+        caja = self._card_layout(self.groupBox_23, "Refuerzo transversal")
+        grid = self._form_layout(caja)
+
+        self.label_68 = QLabel(caja)
+        self.label_68.setObjectName("label_68")
+        self.viga_diametro_estribo = self._combo_diametros("viga_diametro_estribo", caja)
+        self.label_69 = QLabel(caja)
+        self.label_69.setObjectName("label_69")
+        self._add_form_row(grid, 0, self.label_68, self.viga_diametro_estribo, self.label_69)
+
+        self.label_73 = QLabel(caja)
+        self.label_73.setObjectName("label_73")
+        self.viga_espaciamiento_estribo = self._line_edit("viga_espaciamiento_estribo", caja)
+        self.label_74 = QLabel(caja)
+        self.label_74.setObjectName("label_74")
+        self._add_form_row(grid, 1, self.label_73, self.viga_espaciamiento_estribo, self.label_74)
+        parent_layout.addWidget(self.groupBox_23)
+
+    def _crear_propiedades_columna(self):
+        self.pg_p_columna = QWidget()
+        self.pg_p_columna.setObjectName("pg_p_columna")
+        layout = QVBoxLayout(self.pg_p_columna)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        self.groupBox_5 = self._crear_card_resumen("Propiedades")
+        grid = self._form_layout(self.groupBox_5.contenido)
+
+        self.label_19 = QLabel(self.groupBox_5)
+        self.label_19.setObjectName("label_19")
+        self.columna_area_gruesa = self._value_label("columna_area_gruesa", self.groupBox_5, suffix="cm²")
+        self.label_21 = QLabel(self.groupBox_5)
+        self.label_21.setObjectName("label_21")
+        self.label_21.hide()
+        self._add_summary_row(grid, 0, self.label_19, self.columna_area_gruesa)
+
+        self.label_20 = QLabel(self.groupBox_5)
+        self.label_20.setObjectName("label_20")
+        self.columna_total_as = self._value_label("columna_total_as", self.groupBox_5, suffix="cm²")
+        self.label_23 = QLabel(self.groupBox_5)
+        self.label_23.setObjectName("label_23")
+        self.label_23.hide()
+        self._add_summary_row(grid, 1, self.label_20, self.columna_total_as)
+
+        self.label_31 = QLabel(self.groupBox_5)
+        self.label_31.setObjectName("label_31")
+        self.columna_rho = self._value_label("columna_rho", self.groupBox_5, suffix="%")
+        self.label_30 = QLabel(self.groupBox_5)
+        self.label_30.setObjectName("label_30")
+        self.label_30.hide()
+        self._add_summary_row(grid, 2, self.label_31, self.columna_rho)
+
+        layout.addWidget(self.groupBox_5)
+        self.stackedWidget.addWidget(self.pg_p_columna)
+
+    def _crear_propiedades_viga(self):
+        self.pg_p_viga = QWidget()
+        self.pg_p_viga.setObjectName("pg_p_viga")
+        layout = QVBoxLayout(self.pg_p_viga)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        self.groupBox_4 = self._crear_card_resumen("Propiedades")
+        grid = self._form_layout(self.groupBox_4.contenido)
+
+        self.label_11 = QLabel(self.groupBox_4)
+        self.label_11.setObjectName("label_11")
+        self.viga_area_gruesa = self._value_label("viga_area_gruesa", self.groupBox_4, suffix="cm²")
+        self.label_13 = QLabel(self.groupBox_4)
+        self.label_13.setObjectName("label_13")
+        self.label_13.hide()
+        self._add_summary_row(grid, 0, self.label_11, self.viga_area_gruesa)
+
+        self.label_12 = QLabel(self.groupBox_4)
+        self.label_12.setObjectName("label_12")
+        self.viga_as_sup = self._value_label("viga_as_sup", self.groupBox_4, suffix="cm²")
+        self.label_14 = QLabel(self.groupBox_4)
+        self.label_14.setObjectName("label_14")
+        self.label_14.hide()
+        self._add_summary_row(grid, 1, self.label_12, self.viga_as_sup)
+
+        self.label_16 = QLabel(self.groupBox_4)
+        self.label_16.setObjectName("label_16")
+        self.viga_as_inf = self._value_label("viga_as_inf", self.groupBox_4, suffix="cm²")
+        self.label_15 = QLabel(self.groupBox_4)
+        self.label_15.setObjectName("label_15")
+        self.label_15.hide()
+        self._add_summary_row(grid, 2, self.label_16, self.viga_as_inf)
+
+        self.label_34 = QLabel(self.groupBox_4)
+        self.label_34.setObjectName("label_34")
+        self.viga_rho_sup = self._value_label("viga_rho_sup", self.groupBox_4, suffix="%")
+        self.label_33 = QLabel(self.groupBox_4)
+        self.label_33.setObjectName("label_33")
+        self.label_33.hide()
+        self._add_summary_row(grid, 3, self.label_34, self.viga_rho_sup)
+
+        self.label_45 = QLabel(self.groupBox_4)
+        self.label_45.setObjectName("label_45")
+        self.viga_rho_inf = self._value_label("viga_rho_inf", self.groupBox_4, suffix="%")
+        self.label_46 = QLabel(self.groupBox_4)
+        self.label_46.setObjectName("label_46")
+        self.label_46.hide()
+        self._add_summary_row(grid, 4, self.label_45, self.viga_rho_inf)
+
+        layout.addWidget(self.groupBox_4)
+        self.stackedWidget.addWidget(self.pg_p_viga)
+
+    # ------------------------------------------------------------------
+    # MENÚS Y TOOLBAR
+    # ------------------------------------------------------------------
+    def _crear_menus_y_toolbar(self, ventana_principal):
         self.menubar = QMenuBar(ventana_principal)
-        self.menubar.setObjectName(u"menubar")
-        self.menubar.setGeometry(QRect(0, 0, 800, 22))
+        self.menubar.setObjectName("menubar")
+
         self.menuArchivo = QMenu(self.menubar)
-        self.menuArchivo.setObjectName(u"menuArchivo")
+        self.menuArchivo.setObjectName("menuArchivo")
         self.menuDefinir = QMenu(self.menubar)
-        self.menuDefinir.setObjectName(u"menuDefinir")
+        self.menuDefinir.setObjectName("menuDefinir")
         self.menuMaterial = QMenu(self.menuDefinir)
-        self.menuMaterial.setObjectName(u"menuMaterial")
+        self.menuMaterial.setObjectName("menuMaterial")
         self.menuMostrar = QMenu(self.menubar)
-        self.menuMostrar.setObjectName(u"menuMostrar")
+        self.menuMostrar.setObjectName("menuMostrar")
         self.menuReporte = QMenu(self.menubar)
-        self.menuReporte.setObjectName(u"menuReporte")
+        self.menuReporte.setObjectName("menuReporte")
         self.menuAyuda = QMenu(self.menubar)
-        self.menuAyuda.setObjectName(u"menuAyuda")
+        self.menuAyuda.setObjectName("menuAyuda")
+
         ventana_principal.setMenuBar(self.menubar)
+
         self.statusbar = QStatusBar(ventana_principal)
-        self.statusbar.setObjectName(u"statusbar")
+        self.statusbar.setObjectName("statusbar")
+        self.lbl_status_listo = QLabel()
+        self.statusbar.addWidget(self.lbl_status_listo, 1)
         ventana_principal.setStatusBar(self.statusbar)
+
         self.toolBar = QToolBar(ventana_principal)
-        self.toolBar.setObjectName(u"toolBar")
+        self.toolBar.setObjectName("toolBar")
+        self.toolBar.setMovable(False)
+        self.toolBar.setIconSize(QSize(20, 20))
+        self.toolBar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         ventana_principal.addToolBar(Qt.TopToolBarArea, self.toolBar)
 
         self.menubar.addAction(self.menuArchivo.menuAction())
@@ -789,239 +978,341 @@ class Ui_ventana_principal(object):
         self.menubar.addAction(self.menuMostrar.menuAction())
         self.menubar.addAction(self.menuReporte.menuAction())
         self.menubar.addAction(self.menuAyuda.menuAction())
-        self.menuArchivo.addAction(self.actionAbrir)
+
         self.menuArchivo.addAction(self.actionNuevo)
+        self.menuArchivo.addAction(self.actionAbrir)
         self.menuArchivo.addAction(self.actionGuardar)
         self.menuArchivo.addAction(self.actionGuardar_como)
         self.menuArchivo.addSeparator()
+        self.menuArchivo.addAction(self.actionExportar_PDF)
+        self.menuArchivo.addSeparator()
         self.menuArchivo.addAction(self.actionSalir)
+
         self.menuDefinir.addAction(self.menuMaterial.menuAction())
-        self.menuDefinir.addAction(self.actionProyecto)
-        self.menuDefinir.addAction(self.actionSeccion)
-        self.menuDefinir.addSeparator()
         self.menuDefinir.addAction(self.actionCapas_de_Fibras)
         self.menuMaterial.addAction(self.actionHormig_n_2)
         self.menuMaterial.addAction(self.actionAcero_2)
+
         self.menuMostrar.addAction(self.actionDiagrama_de_iteracion)
         self.menuMostrar.addAction(self.actionDiagrama_M_C)
         self.menuMostrar.addAction(self.actionDiagrama_ASCE)
         self.menuMostrar.addAction(self.actionCapas_de_Fibras_2)
+
         self.menuReporte.addAction(self.actionExportar_PDF)
-        self.menuReporte.addAction(self.actionExportar_Word)
         self.menuAyuda.addAction(self.actionDocumentaci_n)
-        self.toolBar.addSeparator()
-        self.toolBar.addAction(self.actionAbrir)
+
         self.toolBar.addAction(self.actionNuevo)
+        self.toolBar.addAction(self.actionAbrir)
         self.toolBar.addAction(self.actionGuardar)
-        self.toolBar.addAction(self.actionGuardar_como)
 
-        self.retranslateUi(ventana_principal)
+    # ------------------------------------------------------------------
+    # HELPERS
+    # ------------------------------------------------------------------
+    def _actualizar_geometria_paneles(self):
+        self.stackedWidget_seccion.updateGeometry()
+        self.stackedWidget.updateGeometry()
+        self.scrollAreaWidgetContents.updateGeometry()
+        self.frame_resumen_contenido.updateGeometry()
 
-        self.stackedWidget_proyecto.setCurrentIndex(1)
-        self.stackedWidget.setCurrentIndex(0)
-        self.stackedWidget_seccion.setCurrentIndex(1)
+    def set_summary_row_visible(self, nombre_widget, visible=True):
+        widgets = getattr(self, "_summary_rows", {}).get(nombre_widget, ())
 
+        for widget in widgets:
+            widget.setVisible(visible)
 
-        QMetaObject.connectSlotsByName(ventana_principal)
-    # setupUi
+    def _actualizar_visibilidad_resumen(self):
+        """Oculta filas del resumen que no aplican al tipo seleccionado."""
+        es_viga = self.seccion_analisis.currentIndex() == 1
 
+        # En vigas no existen ramales X/Y. Solo se muestran diámetro de estribo
+        # y separación en el bloque de refuerzo transversal.
+        self.set_summary_row_visible("lbl_resumen_ramales_x", not es_viga)
+        self.set_summary_row_visible("lbl_resumen_ramales_y", not es_viga)
+
+        self._actualizar_geometria_paneles()
+
+    def _titulo(self, texto):
+        label = QLabel(texto)
+        font = QFont()
+        font.setBold(True)
+        label.setFont(font)
+        label.setMinimumHeight(22)
+        return label
+
+    def _card_layout(self, frame, titulo):
+        frame.setFrameShape(QFrame.StyledPanel)
+        frame.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        label = QLabel(titulo, frame)
+        label.setObjectName(f"titulo_{frame.objectName()}")
+        font = QFont()
+        font.setBold(True)
+        label.setFont(font)
+        label.setMinimumHeight(26)
+        label.setMaximumHeight(26)
+        label.setContentsMargins(10, 0, 10, 0)
+        layout.addWidget(label)
+
+        contenido = QWidget(frame)
+        contenido.setObjectName(f"contenido_{frame.objectName()}")
+        contenido.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        layout.addWidget(contenido)
+
+        frame.contenido = contenido
+        frame.titulo = label
+        return contenido
+
+    def _crear_card_resumen(self, titulo):
+        frame = QFrame(self.frame_resumen_contenido)
+        frame.setObjectName("card_" + titulo.lower().replace(" ", "_"))
+        frame.setFrameShape(QFrame.StyledPanel)
+        frame.contenido = self._card_layout(frame, titulo)
+        return frame
+
+    def _form_layout(self, parent, margins=(22, 14, 22, 10)):
+        grid = QGridLayout(parent)
+        grid.setContentsMargins(*margins)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(10)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 0)
+        grid.setColumnStretch(2, 0)
+        return grid
+
+    def _add_form_row(self, grid, row, label, field, unit=None):
+        label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        label.setMinimumHeight(24)
+
+        field.setMinimumWidth(self.CAMPO_ANCHO)
+        field.setMaximumWidth(self.CAMPO_ANCHO)
+        field.setMinimumHeight(24)
+        field.setMaximumHeight(24)
+
+        grid.addWidget(label, row, 0)
+        grid.addWidget(field, row, 1)
+
+        if unit is None:
+            unit = QLabel("")
+        unit.setMinimumWidth(self.UNIDAD_ANCHO)
+        unit.setMinimumHeight(24)
+        grid.addWidget(unit, row, 2)
+
+    def _add_summary_row(self, grid, row, label, value, unit=None):
+        label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        label.setMinimumHeight(24)
+        value.setMinimumHeight(24)
+
+        grid.addWidget(label, row, 0)
+        grid.addWidget(value, row, 1, 1, 2)
+
+        if unit is not None:
+            unit.hide()
+
+        key_label = label.objectName()
+        key_value = value.objectName()
+        widgets = (label, value) if unit is None else (label, value, unit)
+
+        if key_label:
+            self._summary_rows[key_label] = widgets
+        if key_value:
+            self._summary_rows[key_value] = widgets
+
+    def _line_edit(self, object_name, parent, read_only=False):
+        widget = QLineEdit(parent)
+        widget.setObjectName(object_name)
+        widget.setMinimumWidth(self.CAMPO_ANCHO)
+        widget.setMaximumWidth(self.CAMPO_ANCHO)
+        widget.setMinimumHeight(24)
+        widget.setMaximumHeight(24)
+        widget.setReadOnly(read_only)
+        return widget
+
+    def _value_label(self, object_name, parent, suffix=""):
+        label = ValueLabel(parent, suffix=suffix)
+        label.setObjectName(object_name)
+        label.setMinimumHeight(24)
+        label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        return label
+
+    def _combo_diametros(self, object_name, parent):
+        combo = QComboBox(parent)
+        combo.setObjectName(object_name)
+        combo.setEditable(True)
+        combo.setMinimumWidth(self.COMBO_ANCHO)
+        combo.setMaximumWidth(self.COMBO_ANCHO)
+        combo.setMinimumHeight(24)
+        combo.setMaximumHeight(24)
+
+        for valor in ("8", "10", "12", "14", "16", "18", "20", "22", "25", "28", "32"):
+            combo.addItem(valor)
+
+        return combo
+
+    # ------------------------------------------------------------------
+    # TEXTOS
+    # ------------------------------------------------------------------
     def retranslateUi(self, ventana_principal):
-        ventana_principal.setWindowTitle(QCoreApplication.translate("ventana_principal", u"Diagrama M-C", None))
-        self.actionAbrir.setText(QCoreApplication.translate("ventana_principal", u"Abrir", None))
-        self.actionNuevo.setText(QCoreApplication.translate("ventana_principal", u"Nuevo", None))
-        self.actionGuardar.setText(QCoreApplication.translate("ventana_principal", u"Guardar", None))
-        self.actionGuardar_como.setText(QCoreApplication.translate("ventana_principal", u"Guardar como...", None))
-        self.actionSalir.setText(QCoreApplication.translate("ventana_principal", u"Salir", None))
-        self.actionSeccion.setText(QCoreApplication.translate("ventana_principal", u"Secci\u00f3n", None))
-        self.actionCapas_de_Fibras.setText(QCoreApplication.translate("ventana_principal", u"Capas de Fibras", None))
-        self.actionDiagrama_de_iteracion.setText(QCoreApplication.translate("ventana_principal", u"Diagrama de iteraci\u00f3n", None))
-        self.actionDiagrama_M_C.setText(QCoreApplication.translate("ventana_principal", u"Diagrama M-C", None))
-        self.actionCapas_de_Fibras_2.setText(QCoreApplication.translate("ventana_principal", u"Capas de Fibras", None))
-        self.actionExportar_PDF.setText(QCoreApplication.translate("ventana_principal", u"Exportar PDF", None))
-        self.actionDocumentaci_n.setText(QCoreApplication.translate("ventana_principal", u"Documentaci\u00f3n", None))
-        self.actionHormig_n_2.setText(QCoreApplication.translate("ventana_principal", u"Hormig\u00f3n", None))
-        self.actionAcero_2.setText(QCoreApplication.translate("ventana_principal", u"Acero", None))
-        self.actionProyecto.setText(QCoreApplication.translate("ventana_principal", u"Proyecto", None))
-        self.actionExportar_Word.setText(QCoreApplication.translate("ventana_principal", u"Exportar Word", None))
-        self.actionDiagrama_ASCE.setText(QCoreApplication.translate("ventana_principal", u"Diagrama ASCE", None))
-        self.label_9.setText(QCoreApplication.translate("ventana_principal", u"DEFINIR PROYECTO", None))
-        self.groupBox.setTitle(QCoreApplication.translate("ventana_principal", u"Descripci\u00f3n", None))
-        self.label.setText(QCoreApplication.translate("ventana_principal", u"Proyecto:", None))
-        self.label_2.setText(QCoreApplication.translate("ventana_principal", u"Ingeniero:", None))
-        self.label_3.setText(QCoreApplication.translate("ventana_principal", u"Secci\u00f3n:", None))
-        self.descripcion_proyecto.setText(QCoreApplication.translate("ventana_principal", u"Nombre Proyecto", None))
-        self.descripcion_ingeniero.setText(QCoreApplication.translate("ventana_principal", u"Luis Flor", None))
-        self.descripcion_seccion.setText(QCoreApplication.translate("ventana_principal", u"C40X40", None))
-        self.groupBox_2.setTitle(QCoreApplication.translate("ventana_principal", u"Materiales", None))
-        self.label_4.setText(QCoreApplication.translate("ventana_principal", u"Hormig\u00f3n, f'c:", None))
-        self.label_5.setText(QCoreApplication.translate("ventana_principal", u"Acero, fy:", None))
-        self.label_6.setText(QCoreApplication.translate("ventana_principal", u"kg/cm\u00b2", None))
-        self.label_7.setText(QCoreApplication.translate("ventana_principal", u"kg/cm\u00b2", None))
-        self.groupBox_3.setTitle(QCoreApplication.translate("ventana_principal", u"Opci\u00f3n de An\u00e1lisis", None))
-        self.seccion_analisis.setItemText(0, QCoreApplication.translate("ventana_principal", u"Columna", None))
-        self.seccion_analisis.setItemText(1, QCoreApplication.translate("ventana_principal", u"Viga", None))
+        ventana_principal.setWindowTitle(QCoreApplication.translate("ventana_principal", "Diagrama M-C", None))
 
-        self.label_8.setText(QCoreApplication.translate("ventana_principal", u"Secci\u00f3n:", None))
-        self.direccion_analisis.setItemText(0, QCoreApplication.translate("ventana_principal", u"Direcci\u00f3n Y", None))
-        self.direccion_analisis.setItemText(1, QCoreApplication.translate("ventana_principal", u"Direcci\u00f3n X", None))
+        self.actionNuevo.setText(QCoreApplication.translate("ventana_principal", "Nuevo", None))
+        self.actionAbrir.setText(QCoreApplication.translate("ventana_principal", "Abrir", None))
+        self.actionGuardar.setText(QCoreApplication.translate("ventana_principal", "Guardar", None))
+        self.actionProyecto.setText(QCoreApplication.translate("ventana_principal", "Proyecto", None))
+        self.actionSeccion.setText(QCoreApplication.translate("ventana_principal", "Sección", None))
+        self.actionCalcular.setText(QCoreApplication.translate("ventana_principal", "Calcular", None))
+        self.actionPreferencias.setText(QCoreApplication.translate("ventana_principal", "Preferencias", None))
+        self.actionGuardar_como.setText(QCoreApplication.translate("ventana_principal", "Guardar como...", None))
+        self.actionSalir.setText(QCoreApplication.translate("ventana_principal", "Salir", None))
+        self.actionExportar_PDF.setText(QCoreApplication.translate("ventana_principal", "Exportar PDF", None))
+        self.actionCapas_de_Fibras.setText(QCoreApplication.translate("ventana_principal", "Capas de Fibras", None))
+        self.actionCapas_de_Fibras_2.setText(QCoreApplication.translate("ventana_principal", "Capas de Fibras", None))
+        self.actionDiagrama_de_iteracion.setText(QCoreApplication.translate("ventana_principal", "Diagrama de iteración", None))
+        self.actionDiagrama_M_C.setText(QCoreApplication.translate("ventana_principal", "Diagrama M-C", None))
+        self.actionDiagrama_ASCE.setText(QCoreApplication.translate("ventana_principal", "Diagrama ASCE", None))
+        self.actionHormig_n_2.setText(QCoreApplication.translate("ventana_principal", "Hormigón", None))
+        self.actionAcero_2.setText(QCoreApplication.translate("ventana_principal", "Acero", None))
+        self.actionDocumentaci_n.setText(QCoreApplication.translate("ventana_principal", "Documentación", None))
 
-        self.label_17.setText(QCoreApplication.translate("ventana_principal", u"Eje de An\u00e1lisis:", None))
-        self.groupBox_5.setTitle(QCoreApplication.translate("ventana_principal", u"Propiedades", None))
-        self.label_19.setText(QCoreApplication.translate("ventana_principal", u"\u00c1rea Gruesa:", None))
-        self.label_20.setText(QCoreApplication.translate("ventana_principal", u"Total As:", None))
-        self.label_21.setText(QCoreApplication.translate("ventana_principal", u"cm\u00b2", None))
-        self.label_23.setText(QCoreApplication.translate("ventana_principal", u"cm\u00b2", None))
-        self.label_30.setText(QCoreApplication.translate("ventana_principal", u"%", None))
-        self.label_31.setText(QCoreApplication.translate("ventana_principal", u"Cuant\u00eda:", None))
-        self.groupBox_4.setTitle(QCoreApplication.translate("ventana_principal", u"Propiedades", None))
-        self.label_11.setText(QCoreApplication.translate("ventana_principal", u"\u00c1rea Gruesa:", None))
-        self.label_12.setText(QCoreApplication.translate("ventana_principal", u"As Superior:", None))
-        self.label_13.setText(QCoreApplication.translate("ventana_principal", u"cm\u00b2", None))
-        self.label_14.setText(QCoreApplication.translate("ventana_principal", u"cm\u00b2", None))
-        self.label_16.setText(QCoreApplication.translate("ventana_principal", u"As Inferior:", None))
-        self.label_15.setText(QCoreApplication.translate("ventana_principal", u"cm\u00b2", None))
-        self.label_33.setText(QCoreApplication.translate("ventana_principal", u"%", None))
-        self.label_34.setText(QCoreApplication.translate("ventana_principal", u"Rho Superior:", None))
-        self.label_45.setText(QCoreApplication.translate("ventana_principal", u"Rho Inferior:", None))
-        self.label_46.setText(QCoreApplication.translate("ventana_principal", u"%", None))
-        self.label_10.setText(QCoreApplication.translate("ventana_principal", u"DEFINIR SECCI\u00d3N", None))
-        self.texto_seccion.setText(QCoreApplication.translate("ventana_principal", u"COLUMNA", None))
-        self.groupBox_8.setTitle(QCoreApplication.translate("ventana_principal", u"Informaci\u00f3n General", None))
-        self.label_18.setText(QCoreApplication.translate("ventana_principal", u"Nombre", None))
-        self.disenar_columna_nombre.setText("")
-        self.groupBox_10.setTitle(QCoreApplication.translate("ventana_principal", u"Geometr\u00eda", None))
-        self.label_24.setText(QCoreApplication.translate("ventana_principal", u"Base (b)", None))
-        self.label_25.setText(QCoreApplication.translate("ventana_principal", u"Altura (h)", None))
-        self.label_26.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.label_27.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.disenar_columna_base.setText("")
-        self.groupBox_13.setTitle(QCoreApplication.translate("ventana_principal", u"Refuerzo Longitudinal", None))
-        self.label_35.setText(QCoreApplication.translate("ventana_principal", u"Capas (Eje X)", None))
-        self.label_38.setText(QCoreApplication.translate("ventana_principal", u"Capas (Eje Y)", None))
-        self.label_39.setText(QCoreApplication.translate("ventana_principal", u"Di\u00e1metro de borde", None))
-        self.label_40.setText(QCoreApplication.translate("ventana_principal", u"mm", None))
-        self.label_47.setText(QCoreApplication.translate("ventana_principal", u"mm", None))
-        self.label_48.setText(QCoreApplication.translate("ventana_principal", u"Di\u00e1metro esquinas", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(0, QCoreApplication.translate("ventana_principal", u"8", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(1, QCoreApplication.translate("ventana_principal", u"10", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(2, QCoreApplication.translate("ventana_principal", u"12", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(3, QCoreApplication.translate("ventana_principal", u"14", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(4, QCoreApplication.translate("ventana_principal", u"16", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(5, QCoreApplication.translate("ventana_principal", u"18", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(6, QCoreApplication.translate("ventana_principal", u"20", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(7, QCoreApplication.translate("ventana_principal", u"22", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(8, QCoreApplication.translate("ventana_principal", u"25", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(9, QCoreApplication.translate("ventana_principal", u"28", None))
-        self.disenar_columna_diametro_longitudinal_2.setItemText(10, QCoreApplication.translate("ventana_principal", u"32", None))
+        self.menuArchivo.setTitle(QCoreApplication.translate("ventana_principal", "Archivo", None))
+        self.menuDefinir.setTitle(QCoreApplication.translate("ventana_principal", "Definir", None))
+        self.menuMaterial.setTitle(QCoreApplication.translate("ventana_principal", "Material", None))
+        self.menuMostrar.setTitle(QCoreApplication.translate("ventana_principal", "Mostrar", None))
+        self.menuReporte.setTitle(QCoreApplication.translate("ventana_principal", "Reporte", None))
+        self.menuAyuda.setTitle(QCoreApplication.translate("ventana_principal", "Ayuda", None))
+        self.toolBar.setWindowTitle(QCoreApplication.translate("ventana_principal", "Herramientas", None))
 
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(0, QCoreApplication.translate("ventana_principal", u"8", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(1, QCoreApplication.translate("ventana_principal", u"10", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(2, QCoreApplication.translate("ventana_principal", u"12", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(3, QCoreApplication.translate("ventana_principal", u"14", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(4, QCoreApplication.translate("ventana_principal", u"16", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(5, QCoreApplication.translate("ventana_principal", u"18", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(6, QCoreApplication.translate("ventana_principal", u"20", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(7, QCoreApplication.translate("ventana_principal", u"22", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(8, QCoreApplication.translate("ventana_principal", u"25", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(9, QCoreApplication.translate("ventana_principal", u"28", None))
-        self.disenar_columna_diametro_longitudinal_esq.setItemText(10, QCoreApplication.translate("ventana_principal", u"32", None))
+        self.label_10.setText(QCoreApplication.translate("ventana_principal", "DEFINICIÓN DE LA SECCIÓN", None))
+        self.label_8.setText(QCoreApplication.translate("ventana_principal", "Tipo", None))
+        self.label_17.setText(QCoreApplication.translate("ventana_principal", "Eje de análisis", None))
+        self.seccion_analisis.setItemText(0, QCoreApplication.translate("ventana_principal", "Columna", None))
+        self.seccion_analisis.setItemText(1, QCoreApplication.translate("ventana_principal", "Viga", None))
+        self.direccion_analisis.setItemText(0, QCoreApplication.translate("ventana_principal", "Dirección Y", None))
+        self.direccion_analisis.setItemText(1, QCoreApplication.translate("ventana_principal", "Dirección X", None))
 
-        self.groupBox_11.setTitle(QCoreApplication.translate("ventana_principal", u"Recubrimiento", None))
-        self.label_28.setText(QCoreApplication.translate("ventana_principal", u"Rec. Libre", None))
-        self.label_29.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.groupBox_14.setTitle(QCoreApplication.translate("ventana_principal", u"Refuerzo Transversal", None))
-        self.label_36.setText(QCoreApplication.translate("ventana_principal", u"No. ramales (Eje X)", None))
-        self.label_37.setText(QCoreApplication.translate("ventana_principal", u"No. ramales (Eje Y)", None))
-        self.label_41.setText(QCoreApplication.translate("ventana_principal", u"Di\u00e1metro de estribo", None))
-        self.label_42.setText(QCoreApplication.translate("ventana_principal", u"mm", None))
-        self.disenar_columna_espaciamiento.setText("")
-        self.label_43.setText(QCoreApplication.translate("ventana_principal", u"Espaciamiento", None))
-        self.label_44.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.disenar_columna_diametro_transversal.setItemText(0, QCoreApplication.translate("ventana_principal", u"8", None))
-        self.disenar_columna_diametro_transversal.setItemText(1, QCoreApplication.translate("ventana_principal", u"10", None))
-        self.disenar_columna_diametro_transversal.setItemText(2, QCoreApplication.translate("ventana_principal", u"12", None))
-        self.disenar_columna_diametro_transversal.setItemText(3, QCoreApplication.translate("ventana_principal", u"14", None))
-        self.disenar_columna_diametro_transversal.setItemText(4, QCoreApplication.translate("ventana_principal", u"16", None))
-        self.disenar_columna_diametro_transversal.setItemText(5, QCoreApplication.translate("ventana_principal", u"18", None))
-        self.disenar_columna_diametro_transversal.setItemText(6, QCoreApplication.translate("ventana_principal", u"20", None))
-        self.disenar_columna_diametro_transversal.setItemText(7, QCoreApplication.translate("ventana_principal", u"22", None))
-        self.disenar_columna_diametro_transversal.setItemText(8, QCoreApplication.translate("ventana_principal", u"25", None))
-        self.disenar_columna_diametro_transversal.setItemText(9, QCoreApplication.translate("ventana_principal", u"28", None))
-        self.disenar_columna_diametro_transversal.setItemText(10, QCoreApplication.translate("ventana_principal", u"32", None))
+        self.label.setText(QCoreApplication.translate("ventana_principal", "Proyecto", None))
+        self.label_2.setText(QCoreApplication.translate("ventana_principal", "Ingeniero", None))
+        self.label_3.setText(QCoreApplication.translate("ventana_principal", "Sección", None))
+        self.proyecto_nombre.setText(QCoreApplication.translate("ventana_principal", "Nombre proyecto", None))
+        self.proyecto_ingeniero.setText(QCoreApplication.translate("ventana_principal", "Nombre ingeniero", None))
+        self.proyecto_seccion.setText(QCoreApplication.translate("ventana_principal", "C40X40", None))
 
-        self.groupBox_6.setTitle(QCoreApplication.translate("ventana_principal", u"Carga Axial", None))
-        self.disenar_columna_axial.setText(QCoreApplication.translate("ventana_principal", u"3000", None))
-        self.label_49.setText(QCoreApplication.translate("ventana_principal", u"Carga Axial", None))
-        self.label_50.setText(QCoreApplication.translate("ventana_principal", u"kg", None))
-        self.btn_calcular_columna.setText(QCoreApplication.translate("ventana_principal", u"Calcular", None))
-        self.groupBox_18.setTitle(QCoreApplication.translate("ventana_principal", u"Informaci\u00f3n General", None))
-        self.label_22.setText(QCoreApplication.translate("ventana_principal", u"Nombre", None))
-        self.disenar_viga_nombre.setText("")
-        self.groupBox_19.setTitle(QCoreApplication.translate("ventana_principal", u"Geometr\u00eda", None))
-        self.label_58.setText(QCoreApplication.translate("ventana_principal", u"Base (b)", None))
-        self.label_59.setText(QCoreApplication.translate("ventana_principal", u"Altura (h)", None))
-        self.label_60.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.label_61.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.groupBox_21.setTitle(QCoreApplication.translate("ventana_principal", u"Recubrimiento", None))
-        self.label_66.setText(QCoreApplication.translate("ventana_principal", u"Rec. Libre", None))
-        self.label_67.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.groupBox_20.setTitle(QCoreApplication.translate("ventana_principal", u"Refuerzo Longitudinal Inferior", None))
-        self.label_62.setText(QCoreApplication.translate("ventana_principal", u"No. varillas", None))
-        self.label_63.setText(QCoreApplication.translate("ventana_principal", u"mm", None))
-        self.label_64.setText(QCoreApplication.translate("ventana_principal", u"Di\u00e1metro", None))
-        self.disenar_viga_diametro_inferior.setItemText(0, QCoreApplication.translate("ventana_principal", u"8", None))
-        self.disenar_viga_diametro_inferior.setItemText(1, QCoreApplication.translate("ventana_principal", u"10", None))
-        self.disenar_viga_diametro_inferior.setItemText(2, QCoreApplication.translate("ventana_principal", u"12", None))
-        self.disenar_viga_diametro_inferior.setItemText(3, QCoreApplication.translate("ventana_principal", u"14", None))
-        self.disenar_viga_diametro_inferior.setItemText(4, QCoreApplication.translate("ventana_principal", u"16", None))
-        self.disenar_viga_diametro_inferior.setItemText(5, QCoreApplication.translate("ventana_principal", u"18", None))
-        self.disenar_viga_diametro_inferior.setItemText(6, QCoreApplication.translate("ventana_principal", u"20", None))
-        self.disenar_viga_diametro_inferior.setItemText(7, QCoreApplication.translate("ventana_principal", u"22", None))
-        self.disenar_viga_diametro_inferior.setItemText(8, QCoreApplication.translate("ventana_principal", u"25", None))
-        self.disenar_viga_diametro_inferior.setItemText(9, QCoreApplication.translate("ventana_principal", u"28", None))
-        self.disenar_viga_diametro_inferior.setItemText(10, QCoreApplication.translate("ventana_principal", u"32", None))
+        self.label_4.setText(QCoreApplication.translate("ventana_principal", "Hormigón, f'c", None))
+        self.label_5.setText(QCoreApplication.translate("ventana_principal", "Acero, fy", None))
+        self.label_6.setText(QCoreApplication.translate("ventana_principal", "kg/cm²", None))
+        self.label_7.setText(QCoreApplication.translate("ventana_principal", "kg/cm²", None))
+        self.proyecto_fc.setText(QCoreApplication.translate("ventana_principal", "210", None))
+        self.proyecto_fy.setText(QCoreApplication.translate("ventana_principal", "4200", None))
 
-        self.groupBox_22.setTitle(QCoreApplication.translate("ventana_principal", u"Refuerzo Longitudinal Superior", None))
-        self.label_70.setText(QCoreApplication.translate("ventana_principal", u"No. varillas", None))
-        self.label_71.setText(QCoreApplication.translate("ventana_principal", u"mm", None))
-        self.label_72.setText(QCoreApplication.translate("ventana_principal", u"Di\u00e1metro", None))
-        self.disenar_viga_diametro_superior.setItemText(0, QCoreApplication.translate("ventana_principal", u"8", None))
-        self.disenar_viga_diametro_superior.setItemText(1, QCoreApplication.translate("ventana_principal", u"10", None))
-        self.disenar_viga_diametro_superior.setItemText(2, QCoreApplication.translate("ventana_principal", u"12", None))
-        self.disenar_viga_diametro_superior.setItemText(3, QCoreApplication.translate("ventana_principal", u"14", None))
-        self.disenar_viga_diametro_superior.setItemText(4, QCoreApplication.translate("ventana_principal", u"16", None))
-        self.disenar_viga_diametro_superior.setItemText(5, QCoreApplication.translate("ventana_principal", u"18", None))
-        self.disenar_viga_diametro_superior.setItemText(6, QCoreApplication.translate("ventana_principal", u"20", None))
-        self.disenar_viga_diametro_superior.setItemText(7, QCoreApplication.translate("ventana_principal", u"22", None))
-        self.disenar_viga_diametro_superior.setItemText(8, QCoreApplication.translate("ventana_principal", u"25", None))
-        self.disenar_viga_diametro_superior.setItemText(9, QCoreApplication.translate("ventana_principal", u"28", None))
-        self.disenar_viga_diametro_superior.setItemText(10, QCoreApplication.translate("ventana_principal", u"32", None))
+        self.btn_ocultar_resumen.setText(QCoreApplication.translate("ventana_principal", "›", None))
+        self.btn_ocultar_resumen.setToolTip(QCoreApplication.translate("ventana_principal", "Ocultar resumen", None))
+        self.btn_mostrar_resumen.setText(QCoreApplication.translate("ventana_principal", "‹", None))
+        self.btn_mostrar_resumen.setToolTip(QCoreApplication.translate("ventana_principal", "Mostrar resumen", None))
 
-        self.groupBox_23.setTitle(QCoreApplication.translate("ventana_principal", u"Refuerzo Transversal", None))
-        self.label_68.setText(QCoreApplication.translate("ventana_principal", u"Di\u00e1metro", None))
-        self.label_69.setText(QCoreApplication.translate("ventana_principal", u"mm", None))
-        self.label_73.setText(QCoreApplication.translate("ventana_principal", u"Espaciamiento", None))
-        self.disenar_viga_espaciamiento.setText("")
-        self.label_74.setText(QCoreApplication.translate("ventana_principal", u"cm", None))
-        self.disenar_viga_diametro_transversal.setItemText(0, QCoreApplication.translate("ventana_principal", u"8", None))
-        self.disenar_viga_diametro_transversal.setItemText(1, QCoreApplication.translate("ventana_principal", u"10", None))
-        self.disenar_viga_diametro_transversal.setItemText(2, QCoreApplication.translate("ventana_principal", u"12", None))
-        self.disenar_viga_diametro_transversal.setItemText(3, QCoreApplication.translate("ventana_principal", u"14", None))
-        self.disenar_viga_diametro_transversal.setItemText(4, QCoreApplication.translate("ventana_principal", u"16", None))
-        self.disenar_viga_diametro_transversal.setItemText(5, QCoreApplication.translate("ventana_principal", u"18", None))
-        self.disenar_viga_diametro_transversal.setItemText(6, QCoreApplication.translate("ventana_principal", u"20", None))
-        self.disenar_viga_diametro_transversal.setItemText(7, QCoreApplication.translate("ventana_principal", u"22", None))
-        self.disenar_viga_diametro_transversal.setItemText(8, QCoreApplication.translate("ventana_principal", u"25", None))
-        self.disenar_viga_diametro_transversal.setItemText(9, QCoreApplication.translate("ventana_principal", u"28", None))
-        self.disenar_viga_diametro_transversal.setItemText(10, QCoreApplication.translate("ventana_principal", u"32", None))
+        self._traducir_columna()
+        self._traducir_viga()
+        self._traducir_resumen()
 
-        self.btn_calcular_viga.setText(QCoreApplication.translate("ventana_principal", u"Calcular", None))
-        self.menuArchivo.setTitle(QCoreApplication.translate("ventana_principal", u"Archivo", None))
-        self.menuDefinir.setTitle(QCoreApplication.translate("ventana_principal", u"Definir", None))
-        self.menuMaterial.setTitle(QCoreApplication.translate("ventana_principal", u"Material", None))
-        self.menuMostrar.setTitle(QCoreApplication.translate("ventana_principal", u"Mostrar", None))
-        self.menuReporte.setTitle(QCoreApplication.translate("ventana_principal", u"Reporte", None))
-        self.menuAyuda.setTitle(QCoreApplication.translate("ventana_principal", u"Ayuda", None))
-        self.toolBar.setWindowTitle(QCoreApplication.translate("ventana_principal", u"toolBar", None))
-    # retranslateUi
+        self.btn_calcular_columna.setText(QCoreApplication.translate("ventana_principal", "Calcular", None))
+        self.btn_calcular_viga.setText(QCoreApplication.translate("ventana_principal", "Calcular", None))
+        self.lbl_status_listo.setText(QCoreApplication.translate("ventana_principal", "Listo", None))
 
+    def _traducir_columna(self):
+        self.label_24.setText(QCoreApplication.translate("ventana_principal", "Base (b)", None))
+        self.label_25.setText(QCoreApplication.translate("ventana_principal", "Altura (h)", None))
+        self.label_26.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+        self.label_27.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+
+        self.label_28.setText(QCoreApplication.translate("ventana_principal", "Rec. libre", None))
+        self.label_29.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+
+        self.label_35.setText(QCoreApplication.translate("ventana_principal", "Capas (Eje X)", None))
+        self.label_38.setText(QCoreApplication.translate("ventana_principal", "Capas (Eje Y)", None))
+        self.label_39.setText(QCoreApplication.translate("ventana_principal", "Diámetro de borde", None))
+        self.label_48.setText(QCoreApplication.translate("ventana_principal", "Diámetro esquinas", None))
+        self.label_40.setText(QCoreApplication.translate("ventana_principal", "mm", None))
+        self.label_47.setText(QCoreApplication.translate("ventana_principal", "mm", None))
+
+        self.label_36.setText(QCoreApplication.translate("ventana_principal", "No. ramales (Eje X)", None))
+        self.label_37.setText(QCoreApplication.translate("ventana_principal", "No. ramales (Eje Y)", None))
+        self.label_41.setText(QCoreApplication.translate("ventana_principal", "Diámetro de estribo", None))
+        self.label_43.setText(QCoreApplication.translate("ventana_principal", "Espaciamiento", None))
+        self.label_42.setText(QCoreApplication.translate("ventana_principal", "mm", None))
+        self.label_44.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+
+        self.label_49.setText(QCoreApplication.translate("ventana_principal", "Carga axial", None))
+        self.label_50.setText(QCoreApplication.translate("ventana_principal", "kg", None))
+        self.columna_carga_axial.setText(QCoreApplication.translate("ventana_principal", "3000", None))
+
+        self.label_19.setText(QCoreApplication.translate("ventana_principal", "Área gruesa", None))
+        self.label_20.setText(QCoreApplication.translate("ventana_principal", "Total As", None))
+        self.label_31.setText(QCoreApplication.translate("ventana_principal", "Cuantía", None))
+        self.label_21.setText(QCoreApplication.translate("ventana_principal", "cm²", None))
+        self.label_23.setText(QCoreApplication.translate("ventana_principal", "cm²", None))
+        self.label_30.setText(QCoreApplication.translate("ventana_principal", "%", None))
+
+    def _traducir_viga(self):
+        self.label_58.setText(QCoreApplication.translate("ventana_principal", "Base (b)", None))
+        self.label_59.setText(QCoreApplication.translate("ventana_principal", "Altura (h)", None))
+        self.label_60.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+        self.label_61.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+
+        self.label_66.setText(QCoreApplication.translate("ventana_principal", "Rec. libre", None))
+        self.label_67.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+
+        self.label_62.setText(QCoreApplication.translate("ventana_principal", "No. varillas", None))
+        self.label_64.setText(QCoreApplication.translate("ventana_principal", "Diámetro", None))
+        self.label_63.setText(QCoreApplication.translate("ventana_principal", "mm", None))
+
+        self.label_70.setText(QCoreApplication.translate("ventana_principal", "No. varillas", None))
+        self.label_72.setText(QCoreApplication.translate("ventana_principal", "Diámetro", None))
+        self.label_71.setText(QCoreApplication.translate("ventana_principal", "mm", None))
+
+        self.label_68.setText(QCoreApplication.translate("ventana_principal", "Diámetro", None))
+        self.label_73.setText(QCoreApplication.translate("ventana_principal", "Espaciamiento", None))
+        self.label_69.setText(QCoreApplication.translate("ventana_principal", "mm", None))
+        self.label_74.setText(QCoreApplication.translate("ventana_principal", "cm", None))
+
+        self.label_11.setText(QCoreApplication.translate("ventana_principal", "Área gruesa", None))
+        self.label_12.setText(QCoreApplication.translate("ventana_principal", "As superior", None))
+        self.label_16.setText(QCoreApplication.translate("ventana_principal", "As inferior", None))
+        self.label_34.setText(QCoreApplication.translate("ventana_principal", "Rho superior", None))
+        self.label_45.setText(QCoreApplication.translate("ventana_principal", "Rho inferior", None))
+        self.label_13.setText(QCoreApplication.translate("ventana_principal", "cm²", None))
+        self.label_14.setText(QCoreApplication.translate("ventana_principal", "cm²", None))
+        self.label_15.setText(QCoreApplication.translate("ventana_principal", "cm²", None))
+        self.label_33.setText(QCoreApplication.translate("ventana_principal", "%", None))
+        self.label_46.setText(QCoreApplication.translate("ventana_principal", "%", None))
+
+    def _traducir_resumen(self):
+        self.lbl_resumen_b.setText(QCoreApplication.translate("ventana_principal", "b", None))
+        self.lbl_resumen_h.setText(QCoreApplication.translate("ventana_principal", "h", None))
+        self.lbl_resumen_ag.setText(QCoreApplication.translate("ventana_principal", "Área gruesa", None))
+        self.valor_resumen_b.setText(QCoreApplication.translate("ventana_principal", "-- cm", None))
+        self.valor_resumen_h.setText(QCoreApplication.translate("ventana_principal", "-- cm", None))
+        self.valor_resumen_ag.setText(QCoreApplication.translate("ventana_principal", "-- cm²", None))
+
+        self.lbl_resumen_barras.setText(QCoreApplication.translate("ventana_principal", "Barras totales", None))
+        self.lbl_resumen_dx.setText(QCoreApplication.translate("ventana_principal", "Ø de borde", None))
+        self.lbl_resumen_de.setText(QCoreApplication.translate("ventana_principal", "Ø esquinas", None))
+        self.lbl_resumen_capas_x.setText(QCoreApplication.translate("ventana_principal", "Capas X", None))
+        self.lbl_resumen_capas_y.setText(QCoreApplication.translate("ventana_principal", "Capas Y", None))
+        self.valor_resumen_barras.setText(QCoreApplication.translate("ventana_principal", "--", None))
+        self.valor_resumen_dx.setText(QCoreApplication.translate("ventana_principal", "-- mm", None))
+        self.valor_resumen_de.setText(QCoreApplication.translate("ventana_principal", "-- mm", None))
+        self.valor_resumen_capas_x.setText(QCoreApplication.translate("ventana_principal", "--", None))
+        self.valor_resumen_capas_y.setText(QCoreApplication.translate("ventana_principal", "--", None))
+
+        self.lbl_resumen_ramales_x.setText(QCoreApplication.translate("ventana_principal", "Ramales X", None))
+        self.lbl_resumen_ramales_y.setText(QCoreApplication.translate("ventana_principal", "Ramales Y", None))
+        self.lbl_resumen_estribo.setText(QCoreApplication.translate("ventana_principal", "Ø estribo", None))
+        self.lbl_resumen_sep.setText(QCoreApplication.translate("ventana_principal", "Separación", None))
+        self.valor_resumen_ramales_x.setText(QCoreApplication.translate("ventana_principal", "--", None))
+        self.valor_resumen_ramales_y.setText(QCoreApplication.translate("ventana_principal", "--", None))
+        self.valor_resumen_estribo.setText(QCoreApplication.translate("ventana_principal", "-- mm", None))
+        self.valor_resumen_sep.setText(QCoreApplication.translate("ventana_principal", "-- cm", None))

@@ -1,95 +1,258 @@
-# -*- coding: utf-8 -*-
+from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
-################################################################################
-## Form generated from reading UI file 'mostrar_MC - copiaPfoGSu.ui'
-##
-## Created by: Qt User Interface Compiler version 6.4.3
-##
-## WARNING! All changes made in this file will be lost when recompiling UI file!
-################################################################################
 
-from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
-    QMetaObject, QObject, QPoint, QRect,
-    QSize, QTime, QUrl, Qt)
-from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
-    QFont, QFontDatabase, QGradient, QIcon,
-    QImage, QKeySequence, QLinearGradient, QPainter,
-    QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QGroupBox,
-    QLabel, QPushButton, QSizePolicy, QWidget)
+class CardFrame(QFrame):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.titulo = None
+        self.contenido = None
+
+    def setTitle(self, texto):
+        if self.titulo is not None:
+            self.titulo.setText(texto)
+
+    def title(self):
+        return self.titulo.text() if self.titulo is not None else ""
+
 
 class Ui_mostrar_MC(object):
     def setupUi(self, mostrar_MC):
         if not mostrar_MC.objectName():
-            mostrar_MC.setObjectName(u"mostrar_MC")
-        mostrar_MC.resize(984, 625)
-        sizePolicy = QSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        sizePolicy.setHorizontalStretch(0)
-        sizePolicy.setVerticalStretch(0)
-        sizePolicy.setHeightForWidth(mostrar_MC.sizePolicy().hasHeightForWidth())
-        mostrar_MC.setSizePolicy(sizePolicy)
-        mostrar_MC.setMinimumSize(QSize(984, 625))
-        mostrar_MC.setMaximumSize(QSize(984, 625))
-        self.cuadricula_MC = QWidget(mostrar_MC)
-        self.cuadricula_MC.setObjectName(u"cuadricula_MC")
-        self.cuadricula_MC.setGeometry(QRect(310, 20, 661, 591))
-        self.btn_mostrar_tablaMC = QPushButton(mostrar_MC)
-        self.btn_mostrar_tablaMC.setObjectName(u"btn_mostrar_tablaMC")
-        self.btn_mostrar_tablaMC.setGeometry(QRect(10, 210, 91, 24))
-        self.groupBox_17 = QGroupBox(mostrar_MC)
-        self.groupBox_17.setObjectName(u"groupBox_17")
-        self.groupBox_17.setGeometry(QRect(10, 250, 281, 281))
-        self.groupBox_17.setMinimumSize(QSize(281, 281))
-        self.groupBox_17.setMaximumSize(QSize(281, 281))
-        self.cuadricula_seccionMC = QWidget(self.groupBox_17)
-        self.cuadricula_seccionMC.setObjectName(u"cuadricula_seccionMC")
-        self.cuadricula_seccionMC.setGeometry(QRect(10, 30, 261, 261))
-        self.groupBox_16 = QGroupBox(mostrar_MC)
-        self.groupBox_16.setObjectName(u"groupBox_16")
+            mostrar_MC.setObjectName("mostrar_MC")
+
+        mostrar_MC.resize(1000, 500)
+        mostrar_MC.setMinimumSize(QSize(1000, 500))
+        mostrar_MC.setMaximumSize(QSize(1000, 500))
+
+        size_policy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        mostrar_MC.setSizePolicy(size_policy)
+
+        self.ancho_panel_izquierdo = 350
+        self.alto_grupo_modelos = 210
+        self.alto_grupo_seccion = 245
+        self.ancho_boton_tabla = 120
+        self.ancho_boton_parametros = 190
+        self.alto_boton = 26
+        self.tamano_seccion = 210
+
+        self.layout_principal = QHBoxLayout(mostrar_MC)
+        self.layout_principal.setObjectName("layout_principal")
+        self.layout_principal.setContentsMargins(12, 12, 12, 12)
+        self.layout_principal.setSpacing(14)
+
+        self.panel_izquierdo = QWidget(mostrar_MC)
+        self.panel_izquierdo.setObjectName("panel_izquierdo")
+        self.panel_izquierdo.setFixedWidth(self.ancho_panel_izquierdo)
+
+        self.layout_panel_izquierdo = QVBoxLayout(self.panel_izquierdo)
+        self.layout_panel_izquierdo.setObjectName("layout_panel_izquierdo")
+        self.layout_panel_izquierdo.setContentsMargins(0, 0, 0, 0)
+        self.layout_panel_izquierdo.setSpacing(10)
+
+        # ==========================================================
+        # TARJETA: MODELOS IDEALIZADOS
+        # ==========================================================
+        self.groupBox_16 = self._crear_card(
+            self.panel_izquierdo,
+            "Modelos Idealizados",
+            "groupBox_16",
+            fixed_height=self.alto_grupo_modelos,
+        )
         self.groupBox_16.setEnabled(True)
-        self.groupBox_16.setGeometry(QRect(10, 10, 281, 181))
-        self.label = QLabel(self.groupBox_16)
-        self.label.setObjectName(u"label")
-        self.label.setGeometry(QRect(20, 20, 61, 16))
-        self.label_2 = QLabel(self.groupBox_16)
-        self.label_2.setObjectName(u"label_2")
-        self.label_2.setGeometry(QRect(20, 70, 61, 16))
-        self.checkBox = QCheckBox(self.groupBox_16)
-        self.checkBox.setObjectName(u"checkBox")
+
+        self.layout_modelos = QVBoxLayout(self.groupBox_16.contenido)
+        self.layout_modelos.setObjectName("layout_modelos")
+        self.layout_modelos.setContentsMargins(12, 12, 12, 10)
+        self.layout_modelos.setSpacing(6)
+
+        self.lbl_nombre_material = QLabel(self.groupBox_16.contenido)
+        self.lbl_nombre_material.setObjectName("lbl_nombre_material")
+
+        self.checkBox = QCheckBox(self.groupBox_16.contenido)
+        self.checkBox.setObjectName("checkBox")
         self.checkBox.setEnabled(False)
-        self.checkBox.setGeometry(QRect(40, 40, 111, 20))
         self.checkBox.setCheckable(True)
         self.checkBox.setChecked(True)
         self.checkBox.setTristate(False)
-        self.checkBox_2 = QCheckBox(self.groupBox_16)
-        self.checkBox_2.setObjectName(u"checkBox_2")
-        self.checkBox_2.setGeometry(QRect(40, 90, 76, 20))
-        self.checkBox_4 = QCheckBox(self.groupBox_16)
-        self.checkBox_4.setObjectName(u"checkBox_4")
-        self.checkBox_4.setGeometry(QRect(40, 120, 141, 20))
-        self.checkBox_3 = QCheckBox(self.groupBox_16)
-        self.checkBox_3.setObjectName(u"checkBox_3")
-        self.checkBox_3.setGeometry(QRect(40, 150, 141, 20))
-        self.btn_mostrar_parmetros = QPushButton(mostrar_MC)
-        self.btn_mostrar_parmetros.setObjectName(u"btn_mostrar_parmetros")
-        self.btn_mostrar_parmetros.setGeometry(QRect(130, 210, 161, 24))
+
+        self.label_2 = QLabel(self.groupBox_16.contenido)
+        self.label_2.setObjectName("label_2")
+
+        self.checkBox_2 = QCheckBox(self.groupBox_16.contenido)
+        self.checkBox_2.setObjectName("checkBox_2")
+        self.checkBox_4 = QCheckBox(self.groupBox_16.contenido)
+        self.checkBox_4.setObjectName("checkBox_4")
+        self.checkBox_3 = QCheckBox(self.groupBox_16.contenido)
+        self.checkBox_3.setObjectName("checkBox_3")
+
+        self.layout_modelos.addWidget(self.lbl_nombre_material)
+        self.layout_modelos.addWidget(self.checkBox, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.layout_modelos.addSpacing(4)
+        self.layout_modelos.addWidget(self.label_2)
+        self.layout_modelos.addWidget(self.checkBox_2, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.layout_modelos.addWidget(self.checkBox_4, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.layout_modelos.addWidget(self.checkBox_3, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.layout_modelos.addStretch()
+
+        self.layout_botones = QHBoxLayout()
+        self.layout_botones.setObjectName("layout_botones")
+        self.layout_botones.setContentsMargins(0, 0, 0, 0)
+        self.layout_botones.setSpacing(10)
+
+        self.btn_mostrar_tablaMC = QPushButton(self.groupBox_16.contenido)
+        self.btn_mostrar_tablaMC.setObjectName("btn_mostrar_tablaMC")
+        self.btn_mostrar_tablaMC.setFixedSize(self.ancho_boton_tabla, self.alto_boton)
+
+        self.btn_mostrar_parmetros = QPushButton(self.groupBox_16.contenido)
+        self.btn_mostrar_parmetros.setObjectName("btn_mostrar_parmetros")
+        self.btn_mostrar_parmetros.setFixedSize(self.ancho_boton_parametros, self.alto_boton)
+
+        self.layout_botones.addWidget(self.btn_mostrar_tablaMC)
+        self.layout_botones.addStretch()
+        self.layout_botones.addWidget(self.btn_mostrar_parmetros)
+        self.layout_modelos.addLayout(self.layout_botones)
+
+        self.layout_panel_izquierdo.addWidget(self.groupBox_16)
+
+        # ==========================================================
+        # TARJETA: SECCIÓN
+        # ==========================================================
+        self.groupBox_17 = self._crear_card(
+            self.panel_izquierdo,
+            "Sección",
+            "groupBox_17",
+            fixed_height=self.alto_grupo_seccion,
+        )
+
+        self.layout_seccion = QVBoxLayout(self.groupBox_17.contenido)
+        self.layout_seccion.setObjectName("layout_seccion")
+        self.layout_seccion.setContentsMargins(10, 10, 10, 10)
+        self.layout_seccion.setSpacing(0)
+
+        self.cuadricula_seccionMC = QWidget(self.groupBox_17.contenido)
+        self.cuadricula_seccionMC.setObjectName("cuadricula_seccionMC")
+        self.cuadricula_seccionMC.setFixedSize(self.tamano_seccion, self.tamano_seccion)
+        self.layout_seccion.addWidget(
+            self.cuadricula_seccionMC,
+            alignment=Qt.AlignmentFlag.AlignCenter,
+        )
+
+        self.layout_panel_izquierdo.addWidget(self.groupBox_17)
+        self.layout_panel_izquierdo.addStretch()
+        self.layout_principal.addWidget(self.panel_izquierdo)
+
+        # ==========================================================
+        # PANEL DERECHO: GRÁFICO MOMENTO-CURVATURA
+        # ==========================================================
+        self.panel_derecho = QWidget(mostrar_MC)
+        self.panel_derecho.setObjectName("panel_derecho")
+
+        self.layout_panel_derecho = QVBoxLayout(self.panel_derecho)
+        self.layout_panel_derecho.setObjectName("layout_panel_derecho")
+        self.layout_panel_derecho.setContentsMargins(0, 0, 0, 0)
+        self.layout_panel_derecho.setSpacing(0)
+
+        self.frame_grafica_MC = QFrame(self.panel_derecho)
+        self.frame_grafica_MC.setObjectName("frame_grafica_MC")
+        self.frame_grafica_MC.setFrameShape(QFrame.Shape.StyledPanel)
+        self.frame_grafica_MC.setMinimumSize(QSize(610, 430))
+        self.frame_grafica_MC.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+
+        self.layout_frame_grafica_MC = QVBoxLayout(self.frame_grafica_MC)
+        self.layout_frame_grafica_MC.setObjectName("layout_frame_grafica_MC")
+        self.layout_frame_grafica_MC.setContentsMargins(8, 8, 8, 8)
+        self.layout_frame_grafica_MC.setSpacing(0)
+
+        self.cuadricula_MC = QWidget(self.frame_grafica_MC)
+        self.cuadricula_MC.setObjectName("cuadricula_MC")
+        self.cuadricula_MC.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+        self.layout_frame_grafica_MC.addWidget(self.cuadricula_MC, 1)
+        self.layout_panel_derecho.addWidget(self.frame_grafica_MC, 1)
+        self.layout_principal.addWidget(self.panel_derecho, 1)
 
         self.retranslateUi(mostrar_MC)
-
         QMetaObject.connectSlotsByName(mostrar_MC)
-    # setupUi
+
+    def _crear_card(self, parent, titulo, object_name, fixed_height=None):
+        frame = CardFrame(parent)
+        frame.setObjectName(object_name)
+        frame.setFrameShape(QFrame.Shape.StyledPanel)
+        frame.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        if fixed_height is not None:
+            frame.setFixedHeight(fixed_height)
+
+        layout = QVBoxLayout(frame)
+        layout.setObjectName(f"layout_{object_name}")
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        label_titulo = QLabel(titulo, frame)
+        label_titulo.setObjectName(f"titulo_{object_name}")
+        font = QFont()
+        font.setBold(True)
+        label_titulo.setFont(font)
+        label_titulo.setMinimumHeight(26)
+        label_titulo.setMaximumHeight(26)
+        label_titulo.setContentsMargins(10, 0, 10, 0)
+        layout.addWidget(label_titulo)
+
+        contenido = QWidget(frame)
+        contenido.setObjectName(f"contenido_{object_name}")
+        contenido.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        layout.addWidget(contenido)
+
+        frame.contenido = contenido
+        frame.titulo = label_titulo
+        return frame
 
     def retranslateUi(self, mostrar_MC):
-        mostrar_MC.setWindowTitle(QCoreApplication.translate("mostrar_MC", u"Diagrama Momento - Curvatura", None))
-        self.btn_mostrar_tablaMC.setText(QCoreApplication.translate("mostrar_MC", u"Mostrar Tabla", None))
-        self.groupBox_17.setTitle(QCoreApplication.translate("mostrar_MC", u"Secci\u00f3n", None))
-        self.groupBox_16.setTitle(QCoreApplication.translate("mostrar_MC", u"Modelos Idealizados", None))
-        self.label.setText(QCoreApplication.translate("mostrar_MC", u"Acero", None))
-        self.label_2.setText(QCoreApplication.translate("mostrar_MC", u"Hormig\u00f3n", None))
-        self.checkBox.setText(QCoreApplication.translate("mostrar_MC", u"Thompson - Park", None))
-        self.checkBox_2.setText(QCoreApplication.translate("mostrar_MC", u"Hognestad", None))
-        self.checkBox_4.setText(QCoreApplication.translate("mostrar_MC", u"Mander No Confinado", None))
-        self.checkBox_3.setText(QCoreApplication.translate("mostrar_MC", u"Mander Confinado", None))
-        self.btn_mostrar_parmetros.setText(QCoreApplication.translate("mostrar_MC", u"Par\u00e1metros Caracter\u00edsticos", None))
-    # retranslateUi
-
+        mostrar_MC.setWindowTitle(
+            QCoreApplication.translate("mostrar_MC", "Diagrama Momento - Curvatura", None)
+        )
+        self.groupBox_16.titulo.setText(
+            QCoreApplication.translate("mostrar_MC", "Modelos Idealizados", None)
+        )
+        self.lbl_nombre_material.setText(
+            QCoreApplication.translate("mostrar_MC", "Acero", None)
+        )
+        self.checkBox.setText(
+            QCoreApplication.translate("mostrar_MC", "Thompson - Park", None)
+        )
+        self.label_2.setText(
+            QCoreApplication.translate("mostrar_MC", "Hormigón", None)
+        )
+        self.checkBox_2.setText(
+            QCoreApplication.translate("mostrar_MC", "Hognestad", None)
+        )
+        self.checkBox_4.setText(
+            QCoreApplication.translate("mostrar_MC", "Mander No Confinado", None)
+        )
+        self.checkBox_3.setText(
+            QCoreApplication.translate("mostrar_MC", "Mander Confinado", None)
+        )
+        self.btn_mostrar_tablaMC.setText(
+            QCoreApplication.translate("mostrar_MC", "Mostrar Tabla", None)
+        )
+        self.btn_mostrar_parmetros.setText(
+            QCoreApplication.translate("mostrar_MC", "Parámetros Característicos", None)
+        )
+        self.groupBox_17.titulo.setText(
+            QCoreApplication.translate("mostrar_MC", "Sección", None)
+        )

@@ -1,125 +1,206 @@
-# -*- coding: utf-8 -*-
+import os
 
-################################################################################
-## Form generated from reading UI file 'ayudazemzBD.ui'
-##
-## Created by: Qt User Interface Compiler version 6.4.3
-##
-## WARNING! All changes made in this file will be lost when recompiling UI file!
-################################################################################
+from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QFont, QIcon
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QMessageBox,
+    QSizePolicy,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
-from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
-    QMetaObject, QObject, QPoint, QRect,
-    QSize, QTime, QUrl, Qt)
-from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
-    QFont, QFontDatabase, QGradient, QIcon,
-    QImage, QKeySequence, QLinearGradient, QPainter,
-    QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QDialog, QGroupBox, QHeaderView,
-    QSizePolicy, QTreeWidget, QTreeWidgetItem, QWidget)
 
 class Ui_ayuda(object):
+    CAMPO_ALTO = 24
+
+    # Carpeta donde debes colocar los PDF de ayuda.
+    # Debe quedar junto a este archivo:
+    # proyecto/
+    #   ui_ayuda.py
+    #   documentacion/
+    #       manual_menu_archivo.pdf
+    #       nota_tecnica_mander.pdf
+    CARPETA_DOCUMENTACION = "documentacion"
+
     def setupUi(self, ayuda):
         if not ayuda.objectName():
-            ayuda.setObjectName(u"ayuda")
-        ayuda.resize(292, 252)
-        self.groupBox = QGroupBox(ayuda)
-        self.groupBox.setObjectName(u"groupBox")
-        self.groupBox.setGeometry(QRect(10, 10, 271, 231))
-        self.treeWidget = QTreeWidget(self.groupBox)
-        icon = QIcon()
-        icon.addFile(u"New folder/ayuda.png", QSize(), QIcon.Normal, QIcon.On)
-        icon1 = QIcon()
-        icon1.addFile(u"New folder/items.png", QSize(), QIcon.Normal, QIcon.On)
-        __qtreewidgetitem = QTreeWidgetItem(self.treeWidget)
-        __qtreewidgetitem.setIcon(0, icon);
-        __qtreewidgetitem1 = QTreeWidgetItem(__qtreewidgetitem)
-        __qtreewidgetitem1.setIcon(0, icon1);
-        __qtreewidgetitem2 = QTreeWidgetItem(__qtreewidgetitem)
-        __qtreewidgetitem2.setIcon(0, icon1);
-        __qtreewidgetitem3 = QTreeWidgetItem(__qtreewidgetitem)
-        __qtreewidgetitem3.setIcon(0, icon1);
-        __qtreewidgetitem4 = QTreeWidgetItem(__qtreewidgetitem)
-        __qtreewidgetitem4.setIcon(0, icon1);
-        __qtreewidgetitem5 = QTreeWidgetItem(self.treeWidget)
-        __qtreewidgetitem5.setIcon(0, icon);
-        __qtreewidgetitem6 = QTreeWidgetItem(__qtreewidgetitem5)
-        __qtreewidgetitem6.setIcon(0, icon1);
-        __qtreewidgetitem7 = QTreeWidgetItem(__qtreewidgetitem5)
-        __qtreewidgetitem7.setIcon(0, icon);
-        __qtreewidgetitem8 = QTreeWidgetItem(__qtreewidgetitem7)
-        __qtreewidgetitem8.setIcon(0, icon1);
-        __qtreewidgetitem9 = QTreeWidgetItem(__qtreewidgetitem7)
-        __qtreewidgetitem9.setIcon(0, icon1);
-        __qtreewidgetitem10 = QTreeWidgetItem(__qtreewidgetitem7)
-        __qtreewidgetitem10.setIcon(0, icon1);
-        __qtreewidgetitem11 = QTreeWidgetItem(__qtreewidgetitem7)
-        __qtreewidgetitem11.setIcon(0, icon1);
-        __qtreewidgetitem12 = QTreeWidgetItem(__qtreewidgetitem7)
-        __qtreewidgetitem12.setIcon(0, icon1);
-        __qtreewidgetitem13 = QTreeWidgetItem(self.treeWidget)
-        __qtreewidgetitem13.setIcon(0, icon);
-        __qtreewidgetitem14 = QTreeWidgetItem(__qtreewidgetitem13)
-        __qtreewidgetitem14.setIcon(0, icon1);
-        __qtreewidgetitem15 = QTreeWidgetItem(__qtreewidgetitem13)
-        __qtreewidgetitem15.setIcon(0, icon1);
-        __qtreewidgetitem16 = QTreeWidgetItem(__qtreewidgetitem13)
-        __qtreewidgetitem16.setIcon(0, icon1);
-        __qtreewidgetitem17 = QTreeWidgetItem(__qtreewidgetitem13)
-        __qtreewidgetitem17.setIcon(0, icon1);
-        self.treeWidget.setObjectName(u"treeWidget")
-        self.treeWidget.setGeometry(QRect(10, 10, 251, 211))
+            ayuda.setObjectName("ayuda")
+
+        ayuda.setWindowIcon(QIcon("New folder/ayuda.png"))
+
+        ayuda.resize(430, 300)
+        ayuda.setMinimumSize(QSize(430, 300))
+        ayuda.setMaximumSize(QSize(430, 300))
+
+        self.ayuda = ayuda
+
+        self.layout_principal = QVBoxLayout(ayuda)
+        self.layout_principal.setObjectName("layout_principal")
+        self.layout_principal.setContentsMargins(14, 14, 14, 14)
+        self.layout_principal.setSpacing(10)
+
+        self.grupo_informacion_general = self._crear_card(
+            ayuda,
+            "Documentación",
+            "grupo_informacion_general",
+        )
+        self.layout_principal.addWidget(self.grupo_informacion_general)
+
+        self._crear_arbol()
+        self._conectar_eventos()
 
         self.retranslateUi(ayuda)
 
         QMetaObject.connectSlotsByName(ayuda)
-    # setupUi
 
-    def retranslateUi(self, ayuda):
-        ayuda.setWindowTitle(QCoreApplication.translate("ayuda", u"Documentaci\u00f3n", None))
-        self.groupBox.setTitle("")
-        ___qtreewidgetitem = self.treeWidget.headerItem()
-        ___qtreewidgetitem.setText(0, QCoreApplication.translate("ayuda", u"Contenido", None));
+    # ------------------------------------------------------------------
+    # UI
+    # ------------------------------------------------------------------
+    def _crear_card(self, parent, titulo, object_name):
+        frame = QFrame(parent)
+        frame.setObjectName(object_name)
+        frame.setFrameShape(QFrame.StyledPanel)
+        frame.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
 
-        __sortingEnabled = self.treeWidget.isSortingEnabled()
+        layout = QVBoxLayout(frame)
+        layout.setObjectName(f"layout_{object_name}")
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        label_titulo = QLabel(titulo, frame)
+        label_titulo.setObjectName(f"titulo_{object_name}")
+        font = QFont()
+        font.setBold(True)
+        label_titulo.setFont(font)
+        label_titulo.setMinimumHeight(26)
+        label_titulo.setMaximumHeight(26)
+        label_titulo.setContentsMargins(10, 0, 10, 0)
+        label_titulo.hide()
+        layout.addWidget(label_titulo)
+
+        contenido = QWidget(frame)
+        contenido.setObjectName(f"contenido_{object_name}")
+        contenido.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        layout.addWidget(contenido, 1)
+
+        frame.contenido = contenido
+        frame.titulo = label_titulo
+        return frame
+
+    def _crear_arbol(self):
+        layout = QVBoxLayout(self.grupo_informacion_general.contenido)
+        layout.setObjectName("layout_arbol")
+        layout.setContentsMargins(22, 16, 22, 16)
+        layout.setSpacing(10)
+
+        self.treeWidget = QTreeWidget(self.grupo_informacion_general.contenido)
+        self.treeWidget.setObjectName("treeWidget")
+        self.treeWidget.setMinimumHeight(210)
+        self.treeWidget.setHeaderLabel("Contenido")
         self.treeWidget.setSortingEnabled(False)
-        ___qtreewidgetitem1 = self.treeWidget.topLevelItem(0)
-        ___qtreewidgetitem1.setText(0, QCoreApplication.translate("ayuda", u"Ejemplos", None));
-        ___qtreewidgetitem2 = ___qtreewidgetitem1.child(0)
-        ___qtreewidgetitem2.setText(0, QCoreApplication.translate("ayuda", u"Ejemplo A", None));
-        ___qtreewidgetitem3 = ___qtreewidgetitem1.child(1)
-        ___qtreewidgetitem3.setText(0, QCoreApplication.translate("ayuda", u"Ejemplo B", None));
-        ___qtreewidgetitem4 = ___qtreewidgetitem1.child(2)
-        ___qtreewidgetitem4.setText(0, QCoreApplication.translate("ayuda", u"Ejemplo C", None));
-        ___qtreewidgetitem5 = ___qtreewidgetitem1.child(3)
-        ___qtreewidgetitem5.setText(0, QCoreApplication.translate("ayuda", u"Ejemplo D", None));
-        ___qtreewidgetitem6 = self.treeWidget.topLevelItem(1)
-        ___qtreewidgetitem6.setText(0, QCoreApplication.translate("ayuda", u"Manual", None));
-        ___qtreewidgetitem7 = ___qtreewidgetitem6.child(0)
-        ___qtreewidgetitem7.setText(0, QCoreApplication.translate("ayuda", u"Introducci\u00f3n", None));
-        ___qtreewidgetitem8 = ___qtreewidgetitem6.child(1)
-        ___qtreewidgetitem8.setText(0, QCoreApplication.translate("ayuda", u"Men\u00fa", None));
-        ___qtreewidgetitem9 = ___qtreewidgetitem8.child(0)
-        ___qtreewidgetitem9.setText(0, QCoreApplication.translate("ayuda", u"Archivo", None));
-        ___qtreewidgetitem10 = ___qtreewidgetitem8.child(1)
-        ___qtreewidgetitem10.setText(0, QCoreApplication.translate("ayuda", u"Definir", None));
-        ___qtreewidgetitem11 = ___qtreewidgetitem8.child(2)
-        ___qtreewidgetitem11.setText(0, QCoreApplication.translate("ayuda", u"Mostrar", None));
-        ___qtreewidgetitem12 = ___qtreewidgetitem8.child(3)
-        ___qtreewidgetitem12.setText(0, QCoreApplication.translate("ayuda", u"Reporte", None));
-        ___qtreewidgetitem13 = ___qtreewidgetitem8.child(4)
-        ___qtreewidgetitem13.setText(0, QCoreApplication.translate("ayuda", u"Ayuda", None));
-        ___qtreewidgetitem14 = self.treeWidget.topLevelItem(2)
-        ___qtreewidgetitem14.setText(0, QCoreApplication.translate("ayuda", u"Notas T\u00e9cnicas", None));
-        ___qtreewidgetitem15 = ___qtreewidgetitem14.child(0)
-        ___qtreewidgetitem15.setText(0, QCoreApplication.translate("ayuda", u"Modelo de Mander", None));
-        ___qtreewidgetitem16 = ___qtreewidgetitem14.child(1)
-        ___qtreewidgetitem16.setText(0, QCoreApplication.translate("ayuda", u"Modelo de Hognestad", None));
-        ___qtreewidgetitem17 = ___qtreewidgetitem14.child(2)
-        ___qtreewidgetitem17.setText(0, QCoreApplication.translate("ayuda", u"Modelo de Thompson y Park", None));
-        ___qtreewidgetitem18 = ___qtreewidgetitem14.child(3)
-        ___qtreewidgetitem18.setText(0, QCoreApplication.translate("ayuda", u"Modelo ASCE 41", None));
-        self.treeWidget.setSortingEnabled(__sortingEnabled)
+        self.treeWidget.setAnimated(True)
+        self.treeWidget.setIndentation(20)
 
-    # retranslateUi
+        self.icono_grupo = self._cargar_icono("New folder/ayuda.png")
+        self.icono_pdf = self._cargar_icono("New folder/items.png")
 
+        self._agregar_contenido()
+
+        layout.addWidget(self.treeWidget, 1)
+
+    def _agregar_contenido(self):
+        self.treeWidget.clear()
+
+        manual = self._agregar_grupo("Manual")
+        self._agregar_pdf(manual, "Manual de Usuario", "BORRADOR01_Parte_1_Manual_de_Usuario.pdf")
+
+        nota_tecnica = self._agregar_grupo("Nota técnica")
+        self._agregar_pdf(nota_tecnica, "Nota Tecnica", "BORRADOR01_Parte_2_Nota_Tecnica.pdf")
+
+        ejemplos = self._agregar_grupo("Ejemplos")
+        self._agregar_pdf(ejemplos, "Ejemplo A", "ejemplo_a.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo B", "ejemplo_b.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo C", "ejemplo_c.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo D", "ejemplo_d.pdf")
+
+        manual.setExpanded(False)
+        nota_tecnica.setExpanded(False)
+        ejemplos.setExpanded(False)
+
+    def _agregar_grupo(self, texto, padre=None):
+        item = QTreeWidgetItem(padre if padre is not None else self.treeWidget)
+        item.setText(0, texto)
+        item.setIcon(0, self.icono_grupo)
+        item.setData(0, Qt.UserRole, None)
+        return item
+
+    def _agregar_pdf(self, padre, texto, archivo_pdf):
+        item = QTreeWidgetItem(padre)
+        item.setText(0, texto)
+        item.setIcon(0, self.icono_pdf)
+        item.setData(0, Qt.UserRole, archivo_pdf)
+        return item
+
+    def _cargar_icono(self, ruta):
+        icono = QIcon()
+        if os.path.exists(ruta):
+            icono.addFile(ruta, QSize(), QIcon.Normal, QIcon.On)
+        return icono
+
+    # ------------------------------------------------------------------
+    # EVENTOS
+    # ------------------------------------------------------------------
+    def _conectar_eventos(self):
+        self.treeWidget.itemClicked.connect(self._manejar_click_item)
+
+    def _manejar_click_item(self, item, columna):
+        ruta_relativa = item.data(0, Qt.UserRole)
+
+        if not ruta_relativa:
+            item.setExpanded(not item.isExpanded())
+            return
+
+        self._abrir_pdf(ruta_relativa)
+
+    def _abrir_pdf(self, ruta_relativa):
+        ruta_base = os.path.dirname(os.path.abspath(__file__))
+        ruta_pdf = os.path.join(
+            ruta_base,
+            self.CARPETA_DOCUMENTACION,
+            ruta_relativa,
+        )
+        ruta_pdf = os.path.normpath(ruta_pdf)
+
+        if not os.path.exists(ruta_pdf):
+            QMessageBox.warning(
+                self.ayuda,
+                "Archivo no encontrado",
+                "No se encontró el archivo PDF:\n\n"
+                f"{ruta_pdf}\n\n"
+                "Coloca el PDF en la carpeta de documentación o corrige "
+                "el nombre del archivo en ui_ayuda.py.",
+            )
+            return
+
+        QDesktopServices.openUrl(QUrl.fromLocalFile(ruta_pdf))
+
+    # ------------------------------------------------------------------
+    # TEXTOS
+    # ------------------------------------------------------------------
+    def retranslateUi(self, ayuda):
+        ayuda.setWindowTitle(
+            QCoreApplication.translate("ayuda", "Documentación", None)
+        )
+
+        self.grupo_informacion_general.titulo.setText(
+            QCoreApplication.translate("ayuda", "Documentación", None)
+        )
+
+        self.treeWidget.headerItem().setText(
+            0,
+            QCoreApplication.translate("ayuda", "Contenido", None),
+        )

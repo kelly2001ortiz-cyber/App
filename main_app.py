@@ -2,6 +2,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QApplication, QDialog, QMessageBox, QFileDialog
 )
 from PySide6.QtCore import Slot
+from PySide6.QtGui import QAction
 import sys
 import os
 import json
@@ -20,12 +21,15 @@ from seccion_viga_controller import SeccionVigaController
 from class_mostrar_seccion import class_mostrar_seccion
 from class_definir_asce import VentanaDefinirASCE
 from class_calcular_asce import CalculadoraASCE
-from momento_curvatura_nuevo import calcular_resultados_seccion
+from momento_curvatura import calcular_series_mc
+from diagrama_interaccion import calcular_series_di
 from mostrar_mc_dialog import VentanaMostrarMC
 from class_mostrar_DI import VentanaMostrarDI
+from class_parametros_analisis import VentanaParametrosAnalisis
+from class_curvas_materiales import CurvasMateriales
+from class_exportar_reporte import VentanaExportarReporte
 
 # ---------------- Ventanas auxiliares ----------------
-
 class VentanaAyuda(QDialog):
     def __init__(self):
         super().__init__()
@@ -33,39 +37,300 @@ class VentanaAyuda(QDialog):
         self.ui.setupUi(self)
         self.setFixedSize(self.size())
 
-
 # ---------------- Ventana principal ----------------
-
 class VentanaPrincipal(QMainWindow):
+    DATA_KEYS = (
+        "seleccion_data",
+        "proyecto_data",
+        "material_hormigon_data",
+        "material_acero_data",
+        "seccion_columna_data",
+        "seccion_viga_data",
+        "capas_fibras_data",
+        "parametros_analisis_data",
+        "asce_data",
+        "resultados_analisis_data",
+    )
+
+    def _ensure_data_store(self):
+        if not hasattr(self, "_data") or not isinstance(self._data, dict):
+            self._data = {}
+
+    def _get_data(self, key, default=None):
+        self._ensure_data_store()
+        return self._data.get(key, default)
+
+    def _set_data(self, key, value):
+        self._ensure_data_store()
+        self._data[key] = value
+
+    @property
+    def estado_proyecto_data(self):
+        """Devuelve el estado central actual en memoria."""
+        self._ensure_data_store()
+        return self._data
+
+    @estado_proyecto_data.setter
+    def estado_proyecto_data(self, value):
+        # Mantiene compatibilidad si alguna parte antigua asigna este atributo.
+        self._data = value if isinstance(value, dict) else {}
+
+    @property
+    def seleccion_data(self):
+        return self._get_data("seleccion_data", {})
+
+    @seleccion_data.setter
+    def seleccion_data(self, value):
+        self._set_data("seleccion_data", value if isinstance(value, dict) else {})
+
+    @property
+    def proyecto_data(self):
+        return self._get_data("proyecto_data", {})
+
+    @proyecto_data.setter
+    def proyecto_data(self, value):
+        self._set_data("proyecto_data", value if isinstance(value, dict) else {})
+
+    @property
+    def material_hormigon_data(self):
+        return self._get_data("material_hormigon_data", {})
+
+    @material_hormigon_data.setter
+    def material_hormigon_data(self, value):
+        self._set_data("material_hormigon_data", value if isinstance(value, dict) else {})
+
+    @property
+    def material_acero_data(self):
+        return self._get_data("material_acero_data", {})
+
+    @material_acero_data.setter
+    def material_acero_data(self, value):
+        self._set_data("material_acero_data", value if isinstance(value, dict) else {})
+
+    @property
+    def seccion_columna_data(self):
+        return self._get_data("seccion_columna_data", {})
+
+    @seccion_columna_data.setter
+    def seccion_columna_data(self, value):
+        self._set_data("seccion_columna_data", value if isinstance(value, dict) else {})
+
+    @property
+    def seccion_viga_data(self):
+        return self._get_data("seccion_viga_data", {})
+
+    @seccion_viga_data.setter
+    def seccion_viga_data(self, value):
+        self._set_data("seccion_viga_data", value if isinstance(value, dict) else {})
+
+    @property
+    def capas_fibras_data(self):
+        return self._get_data("capas_fibras_data", {})
+
+    @capas_fibras_data.setter
+    def capas_fibras_data(self, value):
+        self._set_data("capas_fibras_data", value if isinstance(value, dict) else {})
+
+    @property
+    def parametros_analisis_data(self):
+        return self._get_data("parametros_analisis_data", {})
+
+    @parametros_analisis_data.setter
+    def parametros_analisis_data(self, value):
+        self._set_data(
+            "parametros_analisis_data",
+            value if isinstance(value, dict) else {},
+        )
+    
+    @property
+    def asce_data(self):
+        return self._get_data("asce_data", {})
+
+    @asce_data.setter
+    def asce_data(self, value):
+        self._set_data("asce_data", value if isinstance(value, dict) else {})
+
+    @property
+    def resultados_analisis_data(self):
+        return self._get_data("resultados_analisis_data", None)
+
+    @resultados_analisis_data.setter
+    def resultados_analisis_data(self, value):
+        self._set_data("resultados_analisis_data", value)
+
+    def _get_resultado(self, key, default=None):
+        res = self.resultados_analisis_data or {}
+        return res.get(key, default)
+
+    def _set_resultado(self, key, value):
+        res = self.resultados_analisis_data
+        if not isinstance(res, dict):
+            res = {}
+            self.resultados_analisis_data = res
+        res[key] = value
+
+    @property
+    def mc_matriz(self):
+        valor = self._get_resultado("mc_matriz", None)
+        if isinstance(valor, list):
+            return np.array(valor, dtype=float)
+        return valor
+
+    @mc_matriz.setter
+    def mc_matriz(self, value):
+        self._set_resultado("mc_matriz", value)
+
+    @property
+    def mc_series(self):
+        return self._get_resultado("mc_series", {}) or {}
+
+    @mc_series.setter
+    def mc_series(self, value):
+        self._set_resultado("mc_series", value if isinstance(value, dict) else {})
+
+    @property
+    def mc_parametros(self):
+        return self._get_resultado("mc_parametros", {}) or {}
+
+    @mc_parametros.setter
+    def mc_parametros(self, value):
+        self._set_resultado("mc_parametros", value if isinstance(value, dict) else {})
+
+    @property
+    def di_matriz(self):
+        valor = self._get_resultado("di_matriz", None)
+        if isinstance(valor, list):
+            return np.array(valor, dtype=float)
+        return valor
+
+    @di_matriz.setter
+    def di_matriz(self, value):
+        self._set_resultado("di_matriz", value)
+
+    @property
+    def di_series(self):
+        return self._get_resultado("di_series", {}) or {}
+
+    @di_series.setter
+    def di_series(self, value):
+        self._set_resultado("di_series", value if isinstance(value, dict) else {})
+
+    def _json_safe(self, valor):
+        if isinstance(valor, np.ndarray):
+            return valor.tolist()
+
+        if isinstance(valor, np.integer):
+            return int(valor)
+
+        if isinstance(valor, np.floating):
+            return float(valor)
+
+        if isinstance(valor, dict):
+            return {k: self._json_safe(v) for k, v in valor.items()}
+
+        if isinstance(valor, (list, tuple)):
+            return [self._json_safe(v) for v in valor]
+
+        return valor
+
+    def invalidar_resultados(self):
+        """
+        Limpia los resultados cuando cambia algún dato de entrada
+
+        """
+        self.resultados_analisis_data = None
+
+    def actualizar_estado_proyecto(
+        self,
+        marcar_dirty=True,
+        invalidar_resultados=False,
+        ):
+
+        if invalidar_resultados:
+            self.invalidar_resultados()
+
+        tipo_seccion = self.ui.seccion_analisis.currentText()
+        direccion = self.ui.direccion_analisis.currentText()
+
+        self.seleccion_data = {
+            "tipo_seccion": tipo_seccion,
+            "direccion_analisis": direccion,
+            }
+
+        if marcar_dirty:
+            self._mark_dirty()
+
+        return self.estado_proyecto_data
+
+    def guardar_resultados_analisis(self, resultados, tipo_seccion, eje):
+        """
+        Guarda los resultados calculados en una estructura central.
+
+        """
+
+        self.resultados_analisis_data = {
+            "tipo_seccion": tipo_seccion,
+            "eje": eje,
+            "mc_matriz": resultados.get("mc_matriz"),
+            "mc_series": resultados.get("mc_series", {}),
+            "mc_parametros": resultados.get("mc_parametros", {}),
+            "di_matriz": resultados.get("di_matriz"),
+            "di_series": resultados.get("di_series", {}),
+        }
+
+        self.actualizar_estado_proyecto(
+            marcar_dirty=True,
+            invalidar_resultados=False
+        )
+
+
+    # Abre la ventana de exportación del reporte.
+    def abrir_exportar_reporte(self):
+        if not self.mc_series:
+            QMessageBox.warning(
+                self,
+                "Sin resultados",
+                "Primero debes calcular el diagrama momento-curvatura antes de exportar el reporte."
+            )
+            return
+
+        ventana = VentanaExportarReporte(
+            main_window=self,
+            parent=self
+        )
+
+        ventana.exec()
+
+
     def __init__(self):
         super().__init__()
         self.ui = Ui_ventana_principal()
         self.ui.setupUi(self)
         self.showMaximized()
 
-        self.ui._owner = self  # para que otras clases puedan invalidar resultados/apagar fibras
+        self.ui._owner = self
         # ====== Estado de archivo/proyecto ======
         self._project_path = None          # ruta actual del .mcproj
         self._is_dirty = False             # hay cambios no guardados
         self._app_title = "Diagrama M-C"   # título base de la app (ajusta si quieres)
         self._update_window_title()
 
-        # ====== Datos iniciales de ejemplo (reemplaza por los tuyos si ya los cargas) ======
+        # ====== Datos iniciales de ejemplo ======
         self._set_default_data()
 
         # ====== Ventanas auxiliares ======
         self.ventana_ayuda = VentanaAyuda()
 
-        # Resultados (se reemplazan en cada click a Calcular)
-        self.mc_matriz = None   # np.ndarray columnas: [θ_Hog, M_Hog, θ_Mu, M_Mu, θ_Mc, M_Mc]
-        self.mc_series = {}     # dict con series por modelo
-        self.mc_parametros = {}
-        self.di_matriz = None   # np.ndarray (n,3): [c,  Pn,  Mn]
-        self.di_series = {}     # {'phi':(x=Mn,y=Pn), 'sinphi':(x,y)}
-        
+        # Estado central del proyecto
+        self.actualizar_estado_proyecto(
+            marcar_dirty=False,
+            invalidar_resultados=False,
+            )
+
         # ====== Inicializar interfaz ======
         self.actualizar_lineedit_materiales()
         self.conectar_lineedits_proyecto()
+
         # Para desahabilitar la direccion en viga
         self.ui.seccion_analisis.currentIndexChanged.connect(self.actualizar_direccion)
         self.actualizar_direccion()
@@ -78,12 +343,15 @@ class VentanaPrincipal(QMainWindow):
         self.ui.actionCapas_de_Fibras.triggered.connect(self.abrir_definir_fibras)
         self.ui.actionDiagrama_de_iteracion.triggered.connect(self.abrir_mostrar_di)
         self.ui.actionDiagrama_M_C.triggered.connect(self.abrir_mostrar_mc)
-        self.ui.actionProyecto.triggered.connect(self.mostrar_proyecto)
-        self.ui.actionSeccion.triggered.connect(self.mostrar_seccion)
+        # En la nueva ventana principal integrada ya no existen las acciones
+        # Proyecto/Sección. Se conectan solo si una UI antigua las conserva.
+        if hasattr(self.ui, "actionProyecto"):
+            self.ui.actionProyecto.triggered.connect(self.mostrar_proyecto)
+        if hasattr(self.ui, "actionSeccion"):
+            self.ui.actionSeccion.triggered.connect(self.mostrar_seccion)
         self.ui.seccion_analisis.currentTextChanged.connect(self.cambiar_pagina_analisis)
         self.ui.seccion_analisis.currentTextChanged.connect(self.invalidar_resultados_y_apagar_fibras)
         self.ui.direccion_analisis.currentTextChanged.connect(self.invalidar_resultados_y_apagar_fibras)
-        #self.ui.actionCapas_de_Fibras_2.triggered.connect(self.mostrar_fibras)
         self.ui.actionCapas_de_Fibras_2.toggled.connect(self.mostrar_fibras)
 
         # === Acciones de archivo ===
@@ -98,101 +366,110 @@ class VentanaPrincipal(QMainWindow):
             self.ui.actionGuardar_como.triggered.connect(self.menu_guardar_como)
         if hasattr(self.ui, "actionSalir"):
             self.ui.actionSalir.triggered.connect(self.menu_salir)
+        
+        if hasattr(self.ui, "actionExportar_PDF"):
+            self.ui.actionExportar_PDF.triggered.connect(self.abrir_exportar_reporte)
 
-        # Página inicial
-        self.mostrar_columna()
+        # Acción creada desde el main para no depender de cambios manuales en el .ui
+        self.configurar_accion_parametros_analisis()
 
         # Controladores de sección
         self.seccion_columna_controller = None
         self.seccion_viga_controller = None
 
-        # Marcar cambios cuando se modifiquen datos
-        self._wire_dirty_flags()
+        # Visor actual de la sección
+        self._visor_seccion = None
+
+        # Página inicial
+        self.mostrar_columna()
 
     # ---------------- Utilidades de estado/archivo ----------------
-
     def _set_default_data(self):
         """Inicializa los diccionarios de datos por defecto."""
-        self.material_hormigon_data = {
-            "nombre_hormigon": "f'c 210",
-            "esfuerzo_fc": "210",
-            "modulo_Ec": "218819.788",
-            "def_max_sin_confinar": "0.002",
-            "def_ultima_sin_confinar": "0.0038",  # esp 
-            "def_ultima_confinada": "0.09",
+        self._data = {
+            "seleccion_data": {
+                "tipo_seccion": "Columna",
+                "direccion_analisis": "Dirección X",
+            },
+            "material_hormigon_data": {
+                "nombre_hormigon": "f'c 210",
+                "esfuerzo_fc": "210",
+                "modulo_Ec": "218819.788",
+                "def_max_sin_confinar": "0.002",
+                "def_ultima_sin_confinar": "0.0038",
+                "def_ultima_confinada": "0.03815",
+                "def_ultima_confinada_lim": "0.05",
+            },
+            "material_acero_data": {
+                "nombre_acero": "fy 4200",
+                "esfuerzo_fy": "4200",
+                "modulo_Es": "2000000",
+                "esfuerzo_ultimo_acero": "7457",
+                "def_fluencia_acero": "0.0021",
+                "def_inicio_endurecimiento": "0.0139",
+                "def_ultima_acero": "0.09",
+            },
+            "seccion_columna_data": {
+                "tipo": "Columna",
+                "columna_base": "40",
+                "columna_altura": "50",
+                "columna_varillas_x": "5",
+                "columna_varillas_y": "5",
+                "columna_diametro_borde": "12",
+                "columna_diametro_esquina": "16",
+                "columna_diametro_estribo": "10",
+                "columna_recubrimiento": "4",
+                "columna_ramales_x": "4",
+                "columna_ramales_y": "4",
+                "columna_espaciamiento_estribo": "10",
+                "columna_carga_axial": "3000",
+            },
+            "seccion_viga_data": {
+                "tipo": "Viga",
+                "viga_base": "30",
+                "viga_altura": "50",
+                "viga_recubrimiento": "3",
+                "viga_varillas_inferiores": "4",
+                "viga_diametro_inferior": "18",
+                "viga_varillas_superiores": "2",
+                "viga_diametro_superior": "14",
+                "viga_diametro_estribo": "10",
+                "viga_espaciamiento_estribo": "10",
+            },
+            "proyecto_data": {
+                "proyecto_nombre": "Nombre Proyecto",
+                "proyecto_ingeniero": "Luis Flor",
+                "proyecto_seccion": "C40X40",
+            },
+            "capas_fibras_data": {
+                "fibras_x": "10",
+                "fibras_y": "10",
+                "confinado": True,
+                },
+            "asce_data": {
+                "long_viga_asce": "6",
+                "corte_viga_asce": "",
+                "_asce_corte_manual": False,
+                "_asce_corte_habilitado": False,
+                "def_max_asce": "",
+                "def_ultima_asce": "",
+                "def_fluencia_asce": "",
+                "axial_columna_asce": "",
+                },
+            "resultados_analisis_data": {
+                'modelo_hormigon': 'Hognestad',
+                'modelo_acero': 'Park',
+                },
+            "parametros_analisis_data": {
+                "num_puntos_ed": "50",
+                "num_puntos_di": "50",
+                "num_puntos_mc": "50",
+                "curvatura_max_modo": "auto",
+                "curvatura_max_manual": "",
+                },
         }
-        self.material_acero_data = {
-            "nombre_acero": "fy 4200",
-            "esfuerzo_fy": "4200",
-            "modulo_Es": "2000000",
-            "esfuerzo_ultimo_acero": "7457",
-            "def_fluencia_acero": "0.0021",
-            "def_inicio_endurecimiento": "0.0139",
-            "def_ultima_acero": "0.09",
-        }
-        self.seccion_columna_data = {
-            "disenar_columna_base": "40",
-            "disenar_columna_altura": "90",
-            "disenar_columna_varillasX_2": "10",
-            "disenar_columna_varillasY_2": "10",
-            "disenar_columna_diametro_longitudinal_2": "25",
-            "disenar_columna_recubrimiento": "3",
-            "disenar_columna_ramalesX": "4",
-            "disenar_columna_ramalesY": "4",
-            "disenar_columna_diametro_transversal": "12",
-            "disenar_columna_espaciamiento": "10",
-            "disenar_columna_diametro_longitudinal_esq": "30",
-            "disenar_columna_axial": "3000",
-        }
-        self.seccion_viga_data = {
-            "disenar_viga_base": "40",
-            "disenar_viga_altura": "80",
-            "disenar_viga_recubrimiento": "3",
-            "disenar_viga_varillas_inferior": "4",
-            "disenar_viga_diametro_inferior": "25",
-            "disenar_viga_varillas_superior": "2",
-            "disenar_viga_diametro_superior": "14",
-            "disenar_viga_diametro_transversal": "10",
-            "disenar_viga_espaciamiento": "10",
-        }
-        self.proyecto_data = {
-            "descripcion_proyecto": "Nombre Proyecto",
-            "descripcion_ingeniero": "Luis Flor",
-            "descripcion_seccion": "C40X40",
-        }
-        self.capas_fibras_data = {
-            "fibras_x": "10",
-            "fibras_y": "10",
-            "confinado": False,
-        }
-        
-        self.asce_data = {
-            "long_viga_asce": "6",
-            "corte_viga_asce": "",
-            "_asce_corte_manual": False,
-            "_asce_corte_habilitado": False,
-            # Campos de solo-lectura (se sobreescriben SIEMPRE antes de abrir el diálogo)
-            "def_max_asce": "",
-            "def_ultima_asce": "",
-            "def_fluencia_asce": "",
-            "axial_columna_asce": "",
-        }
-
-    def _wire_dirty_flags(self):
-        """Conecta callbacks que marcan el proyecto como modificado."""
-        # Proyecto
-        self.ui.descripcion_proyecto.textChanged.connect(self._mark_dirty)
-        self.ui.descripcion_ingeniero.textChanged.connect(self._mark_dirty)
-        self.ui.descripcion_seccion.textChanged.connect(self._mark_dirty)
-        # Selector Columna/Viga
-        self.ui.seccion_analisis.currentTextChanged.connect(self._mark_dirty)
-        self.ui.direccion_analisis.currentTextChanged.connect(self._mark_dirty)
 
     def _wire_asce_dirty_signals(self, dlg):
-        """
-        Conecta señales de VentanaDefinirASCE a _mark_dirty() (solo en main_app).
-        Usamos textEdited para evitar disparos programáticos.
-        """
         def _c(sig):
             try:
                 sig.connect(self._mark_dirty)
@@ -249,77 +526,113 @@ class VentanaPrincipal(QMainWindow):
                 self.asce_data[k] = None
 
     def _project_to_dict(self):
-        """Empaqueta todos los datos que deseamos guardar."""
-        payload = {
-            "version": 1,
-            "tipo_seleccionado": self.ui.seccion_analisis.currentText(),  # "Columna" o "Viga"
-            "direccion_analisis": self.ui.direccion_analisis.currentText(),
-            "material_hormigon_data": self.material_hormigon_data,
-            "material_acero_data": self.material_acero_data,
-            "seccion_columna_data": self.seccion_columna_data,
-            "seccion_viga_data": self.seccion_viga_data,
-            "proyecto_data": self.proyecto_data,
-            "capas_fibras_data": self.capas_fibras_data,
-            "asce_data": self.asce_data,
-        }
-        return payload
+        """
+        Empaqueta todo el estado actual del proyecto.
+        """
+        self.actualizar_estado_proyecto(
+            marcar_dirty=False,
+            invalidar_resultados=False
+        )
+        return self._json_safe(self.estado_proyecto_data)
 
     def _apply_project_dict(self, payload: dict):
-        """Carga los datos del payload a la UI y a las estructuras."""
-        # Validaciones simples
+        """
+        Carga los datos del proyecto desde un archivo .mcproj.
+        """
+
+        # Primero cargamos defaults para no perder claves nuevas.
+        self._set_default_data()
+
         def getd(obj, key, default):
             return obj.get(key, default) if isinstance(obj, dict) else default
 
-        self.material_hormigon_data = getd(payload, "material_hormigon_data", self.material_hormigon_data)
-        self.material_acero_data = getd(payload, "material_acero_data", self.material_acero_data)
-        self.seccion_columna_data = getd(payload, "seccion_columna_data", self.seccion_columna_data)
-        self.seccion_viga_data = getd(payload, "seccion_viga_data", self.seccion_viga_data)
-        self.proyecto_data = getd(payload, "proyecto_data", self.proyecto_data)
-        self.capas_fibras_data = getd(payload, "capas_fibras_data", self.capas_fibras_data)
-        self.capas_fibras_data.setdefault("confinado", False)
-        self.asce_data = getd(payload, "asce_data", self.asce_data)
+        # Datos principales
+        for key in (
+            "proyecto_data",
+            "material_hormigon_data",
+            "material_acero_data",
+            "seccion_columna_data",
+            "seccion_viga_data",
+            "capas_fibras_data",
+            "parametros_analisis_data",
+            "asce_data",
+            ):
+            self._data[key] = getd(payload, key, self._data[key])
 
-        # Refrescar campos visibles
-        self.ui.descripcion_proyecto.setText(str(self.proyecto_data.get("descripcion_proyecto", "")))
-        self.ui.descripcion_ingeniero.setText(str(self.proyecto_data.get("descripcion_ingeniero", "")))
-        self.ui.descripcion_seccion.setText(str(self.proyecto_data.get("descripcion_seccion", "")))
+        self.material_hormigon_data.setdefault("def_ultima_confinada_lim", "0.05")
+
+        self.parametros_analisis_data = self._normalizar_parametros_analisis_data(
+            self.parametros_analisis_data
+        )
+
+        self.capas_fibras_data.setdefault("confinado", False)
+
+        # Cargar selección de sección y dirección
+        seleccion_data = payload.get("seleccion_data", {})
+
+        tipo = (
+            payload.get("tipo_seleccionado")
+            or seleccion_data.get("tipo_seccion")
+            or self.seleccion_data.get("tipo_seccion")
+        )
+
+        direccion = (
+            payload.get("direccion_analisis")
+            or seleccion_data.get("direccion_analisis")
+            or self.seleccion_data.get("direccion_analisis")
+        )
+
+        self.seleccion_data = {
+            "tipo_seccion": tipo,
+            "direccion_analisis": direccion,
+        }
+
+        # Guardamos temporalmente los resultados
+        resultados_cargados = payload.get("resultados_analisis_data", None)
+
+        # Refrescar campos visibles del proyecto
+        self.ui.proyecto_nombre.setText(str(self.proyecto_data.get("proyecto_nombre")))
+        self.ui.proyecto_ingeniero.setText(str(self.proyecto_data.get("proyecto_ingeniero")))
+        self.ui.proyecto_seccion.setText(str(self.proyecto_data.get("proyecto_seccion")))
         self.actualizar_lineedit_materiales()
 
-        # Cambiar página según lo guardado
-        tipo = payload.get("tipo_seleccionado", "Columna")
+        # Restaurar tipo de sección
         idx = self.ui.seccion_analisis.findText(tipo)
         if idx >= 0:
             self.ui.seccion_analisis.setCurrentIndex(idx)
 
-        # Dirección (si corresponde)
-        dir_txt = payload.get("direccion_analisis")
-        if dir_txt and self.ui.direccion_analisis.isEnabled():
-            didx = self.ui.direccion_analisis.findText(dir_txt)
+        self.actualizar_direccion()
+
+        # Restaurar dirección de análisis
+        if direccion and self.ui.direccion_analisis.isEnabled():
+            didx = self.ui.direccion_analisis.findText(direccion)
             if didx >= 0:
                 self.ui.direccion_analisis.setCurrentIndex(didx)
 
-        # Re-dibujar vistas/propiedades
-        if tipo.lower() == "columna":
+        # Redibujar sección y propiedades
+        if str(tipo).strip().lower() == "columna":
             self.mostrar_columna()
-        else:
+        if str(tipo).strip().lower() == "viga":
             self.mostrar_viga()
 
-        # Los resultados calculados se invalidan al cargar
-        self.mc_matriz = None
-        self.mc_series = {}
-        self.mc_parametros = {}
-        self.di_matriz = None
-        self.di_series = {}
+        # Restaurar resultados calculados
+        self.resultados_analisis_data = resultados_cargados
+
+        self.actualizar_estado_proyecto(
+            marcar_dirty=False,
+            invalidar_resultados=False,
+            )
 
     def _maybe_save_changes(self) -> bool:
         """Si hay cambios no guardados, pregunta. True si se puede continuar, False si se cancela."""
         if not self._is_dirty:
             return True
+        
         msg = QMessageBox(self)
         msg.setWindowTitle("Cambios no guardados")
         msg.setText("Tienes cambios sin guardar.\n¿Deseas guardar antes de continuar?")
 
-        # Botones en español
+        # Botones
         guardar_btn = msg.addButton("Guardar", QMessageBox.ButtonRole.AcceptRole)
         descartar_btn = msg.addButton("Descartar", QMessageBox.ButtonRole.DestructiveRole)
         cancelar_btn = msg.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
@@ -347,7 +660,7 @@ class VentanaPrincipal(QMainWindow):
             "Guardar como",
             self._suggested_filename(),
             "Proyecto M-C (*.mcproj);;JSON (*.json);;Todos los archivos (*)"
-        )
+            )
         if not path:
             return False
         if not (path.endswith(".mcproj") or path.endswith(".json")):
@@ -371,20 +684,18 @@ class VentanaPrincipal(QMainWindow):
             return False
 
     def _suggested_filename(self) -> str:
-        base = self.proyecto_data.get("descripcion_seccion", "Proyecto_MC")
+        base = self.proyecto_data.get("proyecto_seccion", "Proyecto_MC")
         return f"{base}.mcproj"
 
     # ---------------- Navegación/secciones ----------------
-
     def actualizar_direccion(self):
         tipo = self.ui.seccion_analisis.currentText()
         if tipo == "Viga":
-            # Deshabilitar y fijar en Dirección Y
-            self.ui.direccion_analisis.setCurrentText("Dirección Y")  # ojo: usa exactamente como está escrito en tu combobox
+            self.ui.direccion_analisis.setCurrentText("Dirección X")
             self.ui.direccion_analisis.setEnabled(False)
             self.ui.actionDiagrama_de_iteracion.setEnabled(False)
-        else:
-            # Habilitar para Columna
+
+        if tipo == "Columna":
             self.ui.direccion_analisis.setEnabled(True)
             self.ui.actionDiagrama_de_iteracion.setEnabled(True)
 
@@ -392,213 +703,384 @@ class VentanaPrincipal(QMainWindow):
         if texto.lower() == "columna":
             self.ui.stackedWidget.setCurrentWidget(self.ui.pg_p_columna)
             self.mostrar_columna()
-            self.ui.texto_seccion.setText("COLUMNA")
+            if hasattr(self.ui, "texto_seccion"):
+                self.ui.texto_seccion.setText("COLUMNA")
         elif texto.lower() == "viga":
             self.ui.stackedWidget.setCurrentWidget(self.ui.pg_p_viga)
             self.mostrar_viga()
-            self.ui.texto_seccion.setText("VIGA")
+            if hasattr(self.ui, "texto_seccion"):
+                self.ui.texto_seccion.setText("VIGA")
+
+    def obtener_tipo_y_datos_seccion(self):
+        """
+        Obtiene el tipo de sección actual y el diccionario de datos correspondiente.
+        """
+        tipo = (self.ui.seccion_analisis.currentText() or "").strip().lower()
+
+        if tipo == "columna":
+            datos_seccion = self.seccion_columna_data
+        else:
+            datos_seccion = self.seccion_viga_data
+
+        return tipo, datos_seccion
+
+
+    def limpiar_contenedor_seccion(self):
+        """
+        Limpia el contenedor donde se dibuja la sección.
+
+        Evita acumulación de widgets, figuras de Matplotlib y eventos pendientes.
+        No se llama show() ni close() para evitar parpadeos visuales.
+        """
+        contenedor = getattr(self.ui, "cuadricula_seccion", None)
+
+        if contenedor is None:
+            return
+
+        if hasattr(contenedor, "count") and hasattr(contenedor, "takeAt"):
+            layout = contenedor
+        else:
+            layout = contenedor.layout()
+
+        if layout is None:
+            return
+
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+
+            if widget is None:
+                continue
+
+            try:
+                if hasattr(widget, "liberar_figura"):
+                    widget.liberar_figura()
+            except Exception:
+                pass
+
+            widget.setParent(None)
+            widget.deleteLater()
+
+        self._visor_seccion = None
+
+
+    def crear_config_seccion(self, mostrar_rejilla=False):
+        """
+        Crea la configuración visual para class_mostrar_seccion.
+        """
+        confinado = bool(self.capas_fibras_data.get("confinado", False))
+
+        if mostrar_rejilla:
+            return {
+                "seccion": True,
+                "armado": True,
+                "rejilla": True,
+                "ejes": True,
+                "estribo": True,
+                "confinado": confinado,
+            }
+
+        return {
+            "seccion": True,
+            "armado": True,
+            "rejilla": False,
+            "ejes": True,
+            "estribo": True,
+            "confinado": confinado,
+        }
+
 
     def mostrar_grafico_seccion(self, mostrar_rejilla=False):
+        self.limpiar_contenedor_seccion()
+
+        _, datos_seccion = self.obtener_tipo_y_datos_seccion()
+        config = self.crear_config_seccion(mostrar_rejilla=mostrar_rejilla)
+
         visor = class_mostrar_seccion(
             self.ui,
             self.seccion_columna_data,
             self.seccion_viga_data,
             self.capas_fibras_data,
-            self.seccion_columna_data
-            if (self.ui.seccion_analisis.currentText() or "").strip().lower() == "columna"
-            else self.seccion_viga_data,
+            datos_seccion,
+            config=config,
         )
 
         visor.mostrar()
         self._visor_seccion = visor
-        
-    def mostrar_fibras(self):
-        """Dibuja la malla de fibras dentro de ui.cuadricula_seccion."""
-        if self.ui.actionCapas_de_Fibras_2.isChecked():
-            tipo = (self.ui.seccion_analisis.currentText() or "").strip().lower()
-            datos_seccion = (
-                self.seccion_columna_data
-                if tipo == "columna"
-                else self.seccion_viga_data
-            )
-            confinado = bool(self.capas_fibras_data.get("confinado", False))
-            visor = class_mostrar_seccion(
-                self.ui,
-                self.seccion_columna_data,
-                self.seccion_viga_data,
-                self.capas_fibras_data,
-                datos_seccion,
-                config={
-                    "seccion": True,
-                    "armado": False,
-                    "rejilla": True,
-                    "ejes": True,
-                    "confinado": confinado,
-                },
-            )
 
-            visor.mostrar()
-            self._visor_fibras = visor
-        else:
-            self._quitar_widget_fibras()
+    def apagar_fibras(self, redibujar=False):
+        accion = getattr(self.ui, "actionCapas_de_Fibras_2", None)
 
-            texto = self.ui.seccion_analisis.currentText()
-            if texto.lower() == "columna":
-                self.mostrar_columna()
-            elif texto.lower() == "viga":
-                self.mostrar_viga()
-                
+        if accion is None:
+            return
+
+        if accion.isChecked():
+            accion.blockSignals(True)
+            accion.setChecked(False)
+            accion.blockSignals(False)
+
+        if redibujar:
+            self.mostrar_grafico_seccion(mostrar_rejilla=False)
+
+    def mostrar_fibras(self, checked=False):
+        """
+        Activa o desactiva la visualización de fibras desde la acción del menú.
+        """
+        self.mostrar_grafico_seccion(mostrar_rejilla=checked)
+
     def _quitar_widget_fibras(self):
-        """Remueve el widget de fibras del contenedor y libera memoria."""
-        try:
-            if hasattr(self, "_visor_fibras"):
-                w = getattr(self._visor_fibras, "_fib_widget", None)
-                if w is not None:
-                    parent = w.parent()
-                    w.setParent(None)
-                    w.deleteLater()
-                # limpia el layout por si quedaron ítems
-                cont = getattr(self.ui, "cuadricula_seccion", None)
-                if cont is not None:
-                    lay = cont if hasattr(cont, "addWidget") and hasattr(cont, "takeAt") else getattr(cont, "layout", lambda: None)()
-                    if lay is not None:
-                        while lay.count():
-                            item = lay.takeAt(0)
-                            if item and item.widget():
-                                item.widget().setParent(None)
-                del self._visor_fibras
-        except Exception:
-            pass
+        """
+        Se deja por compatibilidad, pero ya no se usa un visor separado de fibras.
+        """
+        self.limpiar_contenedor_seccion()
 
     def conectar_lineedits_proyecto(self):
-        self.ui.descripcion_proyecto.textChanged.connect(
-            lambda text: self._on_change_and_set(self.actualizar_proyecto_data, "descripcion_proyecto", text)
+        self.ui.proyecto_nombre.textChanged.connect(
+            lambda text: self._on_change_and_set(self.actualizar_proyecto_data, "proyecto_nombre", text)
         )
-        self.ui.descripcion_ingeniero.textChanged.connect(
-            lambda text: self._on_change_and_set(self.actualizar_proyecto_data, "descripcion_ingeniero", text)
+        self.ui.proyecto_ingeniero.textChanged.connect(
+            lambda text: self._on_change_and_set(self.actualizar_proyecto_data, "proyecto_ingeniero", text)
         )
-        self.ui.descripcion_seccion.textChanged.connect(
-            lambda text: self._on_change_and_set(self.actualizar_proyecto_data, "descripcion_seccion", text)
+        self.ui.proyecto_seccion.textChanged.connect(
+            lambda text: self._on_change_and_set(self.actualizar_proyecto_data, "proyecto_seccion", text)
         )
 
     def _on_change_and_set(self, setter, key, value):
         setter(key, value)
-        self._mark_dirty()
+        self.actualizar_estado_proyecto(
+            marcar_dirty=True,
+            invalidar_resultados=False,
+            )
 
     def actualizar_proyecto_data(self, clave, valor):
         self.proyecto_data[clave] = valor
 
+    def actualizar_resumen_activo(self):
+        """Actualiza el resumen desde el controlador activo.
+
+        El main no calcula ni escribe directamente los valores del resumen;
+        solo pide al controlador de la sección actual que lo refresque.
+        """
+        tipo = (self.ui.seccion_analisis.currentText() or "").strip().lower()
+
+        if tipo == "viga":
+            controlador = getattr(self, "seccion_viga_controller", None)
+        else:
+            controlador = getattr(self, "seccion_columna_controller", None)
+
+        if controlador is not None and hasattr(controlador, "actualizar_resumen"):
+            controlador.actualizar_resumen()
+
     def actualizar_lineedit_materiales(self):
-        self.ui.proyecto_fc.setText(str(self.material_hormigon_data.get("esfuerzo_fc", "")))
-        self.ui.proyecto_fy.setText(str(self.material_acero_data.get("esfuerzo_fy", "")))
+        """Compatibilidad: ahora materiales se refrescan desde el controlador."""
+        self.actualizar_resumen_activo()
 
     # ---------------- Abrir diálogos ----------------
-
-    def abrir_material_hormigon(self):
-        ventana = VentanaMaterialHormigon(self.material_hormigon_data, self.material_acero_data, self.seccion_columna_data)
-        ventana.datos_guardados_callback = self._wrap_dirty(self.actualizar_material_hormigon_data)
-        ventana.exec()
-
     def _wrap_dirty(self, fn):
         def inner(datos):
             fn(datos)
-            self._mark_dirty()
         return inner
+
+    def _datos_seccion_actual(self):
+        tipo = (self.ui.seccion_analisis.currentText() or "").strip().lower()
+
+        if tipo == "viga":
+            return self.seccion_viga_data
+
+        return self.seccion_columna_data
+
 
     def actualizar_material_hormigon_data(self, datos):
         self.material_hormigon_data = datos.copy()
         self.actualizar_lineedit_materiales()
-        # 🔴 Invalida resultados para forzar "Calcular" otra vez
+        # Invalida resultados para forzar "Calcular" otra vez
         self.invalidar_resultados_y_apagar_fibras()
 
     def abrir_material_acero(self):
-        ventana = VentanaMaterialAcero(self.material_acero_data)
-        ventana.datos_guardados_callback = self._wrap_dirty(self.actualizar_material_acero_data)
+        # Precalcula las curvas actuales para que el gráfico del material esté disponible.
+        self.calcular_materiales()
+
+        ventana = VentanaMaterialAcero(
+            datos_acero=self.material_acero_data,
+            datos_hormigon=self.material_hormigon_data,
+            datos_seccion=self._datos_seccion_actual(),
+            curvas_materiales=getattr(self, "curvas_materiales", None),
+        )
+
+        ventana.datos_guardados_callback = self.guardar_acero_y_calcular
+        ventana.exec()
+
+    def abrir_material_hormigon(self):
+        # Precalcula las curvas actuales y actualiza ecu antes de abrir la ventana.
+        self.calcular_materiales()
+
+        ventana = VentanaMaterialHormigon(
+            datos_hormigon=self.material_hormigon_data,
+            datos_acero=self.material_acero_data,
+            datos_seccion=self._datos_seccion_actual(),
+            curvas_materiales=getattr(self, "curvas_materiales", None),
+        )
+
+        ventana.datos_guardados_callback = self.guardar_hormigon_y_calcular
         ventana.exec()
 
     def actualizar_material_acero_data(self, datos):
         self.material_acero_data = datos.copy()
-        if datos.get("def_ultima_acero") is not None:
-            self.material_hormigon_data["def_ultima_confinada"] = datos["def_ultima_acero"]
         self.actualizar_lineedit_materiales()
-         # 🔴 Invalida resultados para forzar "Calcular" otra vez
         self.invalidar_resultados_y_apagar_fibras()
 
     def abrir_documentacion(self):
         self.ventana_ayuda.exec()
 
+    def configurar_accion_parametros_analisis(self):
+        """
+        Crea y conecta la acción Parámetros de análisis en el menú Definir.
+
+        Se crea desde el main para no modificar obligatoriamente el archivo .ui.
+        """
+        if hasattr(self.ui, "actionParametros_Analisis"):
+            accion = self.ui.actionParametros_Analisis
+        else:
+            accion = QAction("Parámetros de análisis", self)
+            accion.setObjectName("actionParametros_Analisis")
+            self.ui.actionParametros_Analisis = accion
+
+            menu_definir = getattr(self.ui, "menuDefinir", None)
+
+            if menu_definir is not None:
+                accion_referencia = getattr(self.ui, "actionCapas_de_Fibras", None)
+
+                if accion_referencia is not None:
+                    menu_definir.insertAction(accion_referencia, accion)
+                else:
+                    menu_definir.addAction(accion)
+
+        try:
+            accion.triggered.disconnect()
+        except Exception:
+            pass
+
+        accion.triggered.connect(self.abrir_parametros_analisis)
+
+    def abrir_parametros_analisis(self):
+        ventana = VentanaParametrosAnalisis(
+            datos_parametros=self.parametros_analisis_data,
+            parent=self,
+        )
+
+        # Al presionar Guardar dentro del diálogo, se actualiza la base central
+        # del main inmediatamente.
+        ventana.datos_guardados_callback = self.actualizar_parametros_analisis_data
+        ventana.exec()
+
+    def actualizar_parametros_analisis_data(self, datos):
+        self.parametros_analisis_data = datos.copy()
+
+        self.invalidar_resultados_y_apagar_fibras()
+        self._invalidar_asce_persistencia()
+
+        return self.parametros_analisis_data
+
+    def _normalizar_parametros_analisis_data(self, datos):
+        datos = datos.copy() if isinstance(datos, dict) else {}
+
+        modo = str(datos.get("curvatura_max_modo", "auto")).strip().lower()
+        if modo == "fija":
+            modo = "manual"
+        if modo not in ("auto", "manual"):
+            modo = "auto"
+
+        curvatura_manual = datos.get("curvatura_max_manual", "") or ""
+
+        if modo == "auto":
+            curvatura_manual = ""
+
+        return {
+            "num_puntos_ed": str(datos.get("num_puntos_ed", "50") or "50"),
+            "num_puntos_di": str(datos.get("num_puntos_di", "50") or "50"),
+            "num_puntos_mc": str(datos.get("num_puntos_mc", "50") or "50"),
+            "curvatura_max_modo": modo,
+            "curvatura_max_manual": str(curvatura_manual),
+        }
+
     def abrir_definir_asce(self):
-        # 1) Poblar SIEMPRE los 3 lineedits de solo-lectura desde los diccionarios de materiales
-        self.asce_data["def_max_asce"]      = str(self.material_hormigon_data.get("def_max_sin_confinar", ""))
-        self.asce_data["def_ultima_asce"]   = str(self.material_hormigon_data.get("def_ultima_sin_confinar", ""))
+        # Poblar SIEMPRE los 3 lineedits de solo-lectura desde los diccionarios de materiales
+        self.asce_data["def_max_asce"] = str(self.material_hormigon_data.get("def_max_sin_confinar", ""))
+        self.asce_data["def_ultima_asce"] = str(self.material_hormigon_data.get("def_ultima_sin_confinar", ""))
         self.asce_data["def_fluencia_asce"] = str(self.material_acero_data.get("def_fluencia_acero", ""))
               
-        # 2) Determinar sección actual y dict de sección a inyectar
+        # Determinar sección actual y dict de sección a inyectar
         seccion_actual = self.ui.seccion_analisis.currentText()
         if (seccion_actual or "").strip().lower() == "viga":
             datos_seccion = self.seccion_viga_data
-            self.asce_data["axial_columna_asce"] = "0"  # para vigas, el axial no aplica, así que lo ponemos en 0 o vacío
+            self.asce_data["axial_columna_asce"] = "0"
         else:
             datos_seccion = self.seccion_columna_data
-            self.asce_data["axial_columna_asce"] = str(datos_seccion.get("disenar_columna_axial", ""))
+            self.asce_data["axial_columna_asce"] = str(datos_seccion.get("columna_carga_axial", ""))
 
-        # 3) Crear el diálogo pasando self.asce_data por referencia
+        # Crear el diálogo pasando self.asce_data por referencia
         #    (El diálogo actualizará este dict en tiempo real)
         self.ventana_definir_asce = VentanaDefinirASCE(seccion_actual, self.asce_data, parent=self)
 
-        # 4) Inyectar referencias necesarias para cálculo/graficación
-        self.ventana_definir_asce._calc_asce      = CalculadoraASCE()
-        self.ventana_definir_asce._tipo_seccion   = seccion_actual
-        self.ventana_definir_asce._direccion      = self.ui.direccion_analisis   # combobox de dirección (para columnas)
+        # Inyectar referencias necesarias para cálculo/graficación
+        self.ventana_definir_asce._calc_asce = CalculadoraASCE()
+        self.ventana_definir_asce._tipo_seccion = seccion_actual
+        self.ventana_definir_asce._direccion = self.ui.direccion_analisis   # combobox de dirección (para columnas)
         self.ventana_definir_asce._datos_hormigon = self.material_hormigon_data
-        self.ventana_definir_asce._datos_acero    = self.material_acero_data
-        self.ventana_definir_asce._datos_seccion  = datos_seccion
+        self.ventana_definir_asce._datos_acero = self.material_acero_data
+        self.ventana_definir_asce._datos_seccion = datos_seccion
 
-        # 5) (Opcional) refrescar visualmente los 3 campos de solo-lectura por si el UI los muestra
+        # (Opcional) refrescar visualmente los 3 campos de solo-lectura por si el UI los muestra
         self.ventana_definir_asce.ui.def_max_asce.setText(self.asce_data["def_max_asce"])
         self.ventana_definir_asce.ui.def_ultima_asce.setText(self.asce_data["def_ultima_asce"])
         self.ventana_definir_asce.ui.def_fluencia_asce.setText(self.asce_data["def_fluencia_asce"])
         self.ventana_definir_asce.ui.axial_columna_asce.setText(self.asce_data["axial_columna_asce"])
 
-        # 6) Ya no usamos callbacks de guardado/cancelado → elimina esta línea:
-        # self.ventana_definir_asce.datos_guardados_callback = self._wrap_dirty(self.actualizar_asce_data)
+        # Ya no usamos callbacks de guardado/cancelado → elimina esta línea:
         self._wire_asce_dirty_signals(self.ventana_definir_asce)
-        # 7) Abrir modal; al cerrar, self.asce_data ya quedó actualizada en tiempo real
+        # Abrir modal; al cerrar, self.asce_data ya quedó actualizada en tiempo real
         self.ventana_definir_asce.exec()
 
-    def _apagar_capa_fibras(self):
-        accion = getattr(self.ui, "actionCapas_de_Fibras_2", None)
-        if accion is not None and accion.isChecked():
-            accion.setChecked(False)
-
-    # en VentanaPrincipal (método nuevo)
     def invalidar_resultados_y_apagar_fibras(self):
-        # 1) desmarcar la capa de fibras
-        try:
-            act = getattr(self.ui, "actionCapas_de_Fibras_2", None)
-            if act is not None and act.isChecked():
-                act.setChecked(False)
-        except Exception:
-            pass
-        # 2) invalidar resultados (obliga a “Calcular” otra vez)
-        self.mc_matriz = None
-        self.mc_series = {}
-        self.mc_parametros = {}
-        self.di_matriz = None
-        self.di_series = {}
+        self.apagar_fibras(redibujar=False)
+
+        self.actualizar_estado_proyecto(
+            marcar_dirty=True,
+            invalidar_resultados=True,
+        )
 
     def abrir_definir_fibras(self):
-        ventana = VentanaDefinirFibras(self.capas_fibras_data, self._wrap_dirty(self.actualizar_fibras_data), parent=self)
+        ventana = VentanaDefinirFibras(
+            datos_fibras=self.capas_fibras_data,
+            parent=self
+        )
 
-        ventana.exec()
+        if ventana.exec() == QDialog.Accepted:
+            self.actualizar_fibras_data(ventana.datos_fibras)
 
     def actualizar_fibras_data(self, datos):
         self.capas_fibras_data = datos.copy()
-        self.mc_matriz = None
-        self.mc_series = {}
-        self.mc_parametros = {}
-        self.di_matriz = None
-        self.di_series = {}
+
+        self.actualizar_estado_proyecto(
+            marcar_dirty=True,
+            invalidar_resultados=True,
+        )
+
+        # Activar visualmente la acción de fibras, pero sin disparar otra señal.
+        accion = getattr(self.ui, "actionCapas_de_Fibras_2", None)
+
+        if accion is not None:
+            accion.blockSignals(True)
+            accion.setChecked(True)
+            accion.blockSignals(False)
+
+        # En la UI integrada no hay páginas Proyecto/Sección separadas.
+        # Se conserva la compatibilidad con interfaces antiguas.
+        if hasattr(self.ui, "stackedWidget_proyecto"):
+            self.ui.stackedWidget_proyecto.setCurrentIndex(1)
+
+        # Dibujar directamente la sección con fibras
+        self.mostrar_grafico_seccion(mostrar_rejilla=True)
 
     def abrir_mostrar_di(self):
         if not getattr(self, "di_series", None):
@@ -608,8 +1090,8 @@ class VentanaPrincipal(QMainWindow):
             self.seccion_columna_data,
             di_matriz=self.di_matriz,
             di_series=self.di_series,
-            parent=self
-        )
+            parent=self,
+            )
         self.ventana_mostrar_di.exec()
 
     def abrir_mostrar_mc(self):
@@ -623,24 +1105,39 @@ class VentanaPrincipal(QMainWindow):
         dlg.exec()
 
     # ---------------- Vistas secciones / propiedades ----------------
-
     @Slot()
     def mostrar_proyecto(self):
-        self.ui.stackedWidget_proyecto.setCurrentIndex(0)
+        """Compatibilidad con la UI antigua.
+
+        En la UI actual, Proyecto y Sección están integrados en la ventana
+        principal, por lo que esta función solo refresca materiales y resumen.
+        """
+        if hasattr(self.ui, "stackedWidget_proyecto"):
+            self.ui.stackedWidget_proyecto.setCurrentIndex(0)
+
         self.actualizar_lineedit_materiales()
-        texto = self.ui.seccion_analisis.currentText()
-        if texto.lower() == "columna":
+        texto = (self.ui.seccion_analisis.currentText() or "").strip().lower()
+
+        if texto == "columna":
             self.propiedades_columna()
-        elif texto.lower() == "viga":
+        elif texto == "viga":
             self.propiedades_viga()
 
     @Slot()
     def mostrar_seccion(self):
-        self.ui.stackedWidget_proyecto.setCurrentIndex(1)
-        texto = self.ui.seccion_analisis.currentText()
-        if texto.lower() == "columna":
+        """Compatibilidad con la UI antigua.
+
+        En la UI actual no se cambia de página, solo se redibuja la sección
+        activa.
+        """
+        if hasattr(self.ui, "stackedWidget_proyecto"):
+            self.ui.stackedWidget_proyecto.setCurrentIndex(1)
+
+        texto = (self.ui.seccion_analisis.currentText() or "").strip().lower()
+
+        if texto == "columna":
             self.mostrar_columna()
-        elif texto.lower() == "viga":
+        elif texto == "viga":
             self.mostrar_viga()
 
     def _texto_ui(self, widget):
@@ -648,20 +1145,194 @@ class VentanaPrincipal(QMainWindow):
             return widget.currentText()
         return widget.text()
 
+    def _to_float(self, valor, default=0.0):
+        try:
+            if valor is None or str(valor).strip() == "":
+                return default
+            return float(valor)
+        except (TypeError, ValueError):
+            return default
+
+    def _to_int(self, valor, default=0):
+        try:
+            if valor is None or str(valor).strip() == "":
+                return default
+            return int(float(valor))
+        except (TypeError, ValueError):
+            return default
+
+    def parametros_analisis_normalizados(self):
+        """
+        Devuelve los parámetros de análisis ya validados por la ventana,
+        convertidos al tipo numérico que usan las rutinas de cálculo.
+        """
+        datos = self.parametros_analisis_data
+        modo_curvatura = datos["curvatura_max_modo"]
+
+        return {
+            "num_puntos_ed": int(datos["num_puntos_ed"]),
+            "num_puntos_di": int(datos["num_puntos_di"]),
+            "num_puntos_mc": int(datos["num_puntos_mc"]),
+            "curvatura_max_modo": modo_curvatura,
+            "curvatura_max_manual": (
+                float(str(datos["curvatura_max_manual"]).replace(",", "."))
+                if modo_curvatura == "manual"
+                else None
+            ),
+        }
+
+    def calcular_mc_actual(self, datos_seccion, tipo_seccion, eje):
+        """
+        Calcula únicamente el diagrama momento-curvatura de la sección actual.
+        """
+        parametros = self.parametros_analisis_normalizados()
+
+        mc_series, mc_parametros = calcular_series_mc(
+            datos_hormigon=self.material_hormigon_data,
+            datos_acero=self.material_acero_data,
+            datos_seccion=datos_seccion,
+            datos_fibras=self.capas_fibras_data,
+            tipo_seccion=tipo_seccion,
+            eje=eje,
+            parametros_analisis=parametros,
+        )
+
+        return mc_series, mc_parametros
+
+    def calcular_di_actual(self, datos_seccion, eje):
+        """
+        Calcula únicamente el diagrama de interacción de la columna actual.
+        """
+        parametros = self.parametros_analisis_normalizados()
+
+        return calcular_series_di(
+            datos_hormigon=self.material_hormigon_data,
+            datos_acero=self.material_acero_data,
+            datos_seccion=datos_seccion,
+            eje=eje,
+            num_puntos_di=parametros["num_puntos_di"],
+        )
+
+    def calcular_resultados_actuales(self, datos_seccion, tipo_seccion, eje):
+        """
+        Coordina los cálculos desde el main sin mezclar M-C con D.I.
+        """
+        mc_series, mc_parametros = self.calcular_mc_actual(
+            datos_seccion=datos_seccion,
+            tipo_seccion=tipo_seccion,
+            eje=eje,
+        )
+
+        resultados = {
+            "mc_matriz": None,
+            "mc_series": mc_series,
+            "mc_parametros": mc_parametros,
+            "di_matriz": None,
+            "di_series": {},
+        }
+
+        if str(tipo_seccion).strip().lower() == "columna":
+            di_matriz, di_series = self.calcular_di_actual(
+                datos_seccion=datos_seccion,
+                eje=eje,
+            )
+            resultados["di_matriz"] = di_matriz
+            resultados["di_series"] = di_series
+
+        return resultados
+
+    # Calcular curvas de los materiales
+    def calcular_materiales(self):
+        tipo_seccion = (self.ui.seccion_analisis.currentText() or "").strip().lower()
+        parametros = self.parametros_analisis_normalizados()
+
+        curvas = CurvasMateriales(
+            datos_hormigon=self.material_hormigon_data,
+            datos_acero=self.material_acero_data,
+            datos_seccion=self._datos_seccion_actual(),
+            parametros_analisis=parametros,
+        )
+
+        curva_hognestad = curvas.hognestad()
+        curva_mander_no_confinado = curvas.mander_no_confinado()
+        curva_park = curvas.park()
+
+        self.curvas_materiales = {
+            "Hognestad": curva_hognestad,
+            "Mander no confinado": curva_mander_no_confinado,
+            "Park": curva_park,
+        }
+
+        # Solo columnas usan Mander confinado
+        if tipo_seccion == "columna":
+            curva_mander_confinado = curvas.mander_confinado()
+
+            self._actualizar_ecu_desde_curva(curva_mander_confinado)
+
+            self.curvas_materiales["Mander confinado"] = curva_mander_confinado
+
+        return self.curvas_materiales
+
+
+    def _actualizar_ecu_desde_curva(self, curva_mander_confinado):
+        deformaciones, _ = curva_mander_confinado
+
+        deformaciones = np.asarray(deformaciones, dtype=float)
+        deformaciones = deformaciones[np.isfinite(deformaciones)]
+
+        if deformaciones.size == 0:
+            return ""
+
+        valor = float(np.max(np.abs(deformaciones)))
+        texto = f"{valor:.5f}"
+
+        self.material_hormigon_data["def_ultima_confinada"] = texto
+
+        return texto
+
+    def guardar_hormigon_y_calcular(self, datos_hormigon):
+        self.material_hormigon_data = datos_hormigon.copy()
+
+        curvas = self.calcular_materiales()
+
+        # Actualiza también el diccionario que pertenece a la ventana abierta.
+        datos_hormigon["def_ultima_confinada"] = self.material_hormigon_data.get(
+            "def_ultima_confinada",
+            datos_hormigon.get("def_ultima_confinada", ""),
+        )
+
+        self.actualizar_lineedit_materiales()
+        self.invalidar_resultados_y_apagar_fibras()
+        self._invalidar_asce_persistencia()
+
+        return curvas
+
+    def guardar_acero_y_calcular(self, datos_acero):
+        self.material_acero_data = datos_acero.copy()
+
+        curvas = self.calcular_materiales()
+
+        self.actualizar_lineedit_materiales()
+        self.invalidar_resultados_y_apagar_fibras()
+        self._invalidar_asce_persistencia()
+
+        return curvas
+
+    # Redibuja las secciones
     def redibujar_columna_desde_ui(self):
         self.seccion_columna_data.update({
-            "disenar_columna_base": self._texto_ui(self.ui.disenar_columna_base),
-            "disenar_columna_altura": self._texto_ui(self.ui.disenar_columna_altura),
-            "disenar_columna_varillasX_2": self._texto_ui(self.ui.disenar_columna_varillasX_2),
-            "disenar_columna_varillasY_2": self._texto_ui(self.ui.disenar_columna_varillasY_2),
-            "disenar_columna_diametro_longitudinal_2": self._texto_ui(self.ui.disenar_columna_diametro_longitudinal_2),
-            "disenar_columna_recubrimiento": self._texto_ui(self.ui.disenar_columna_recubrimiento),
-            "disenar_columna_ramalesX": self._texto_ui(self.ui.disenar_columna_ramalesX),
-            "disenar_columna_ramalesY": self._texto_ui(self.ui.disenar_columna_ramalesY),
-            "disenar_columna_diametro_transversal": self._texto_ui(self.ui.disenar_columna_diametro_transversal),
-            "disenar_columna_espaciamiento": self._texto_ui(self.ui.disenar_columna_espaciamiento),
-            "disenar_columna_diametro_longitudinal_esq": self._texto_ui(self.ui.disenar_columna_diametro_longitudinal_esq),
-            "disenar_columna_axial": self._texto_ui(self.ui.disenar_columna_axial),
+            "columna_base": self._texto_ui(self.ui.columna_base),
+            "columna_altura": self._texto_ui(self.ui.columna_altura),
+            "columna_varillas_x": self._texto_ui(self.ui.columna_varillas_x),
+            "columna_varillas_y": self._texto_ui(self.ui.columna_varillas_y),
+            "columna_diametro_borde": self._texto_ui(self.ui.columna_diametro_borde),
+            "columna_recubrimiento": self._texto_ui(self.ui.columna_recubrimiento),
+            "columna_ramales_x": self._texto_ui(self.ui.columna_ramales_x),
+            "columna_ramales_y": self._texto_ui(self.ui.columna_ramales_y),
+            "columna_diametro_estribo": self._texto_ui(self.ui.columna_diametro_estribo),
+            "columna_espaciamiento_estribo": self._texto_ui(self.ui.columna_espaciamiento_estribo),
+            "columna_diametro_esquina": self._texto_ui(self.ui.columna_diametro_esquina),
+            "columna_carga_axial": self._texto_ui(self.ui.columna_carga_axial),
         })
 
         if (self.ui.seccion_analisis.currentText() or "").strip().lower() == "columna":
@@ -670,19 +1341,18 @@ class VentanaPrincipal(QMainWindow):
 
         self.invalidar_resultados_y_apagar_fibras()
         self._invalidar_asce_persistencia()
-        self._mark_dirty()
 
     def redibujar_viga_desde_ui(self):
         self.seccion_viga_data.update({
-            "disenar_viga_base": self._texto_ui(self.ui.disenar_viga_base),
-            "disenar_viga_altura": self._texto_ui(self.ui.disenar_viga_altura),
-            "disenar_viga_recubrimiento": self._texto_ui(self.ui.disenar_viga_recubrimiento),
-            "disenar_viga_varillas_inferior": self._texto_ui(self.ui.disenar_viga_varillas_inferior),
-            "disenar_viga_diametro_inferior": self._texto_ui(self.ui.disenar_viga_diametro_inferior),
-            "disenar_viga_varillas_superior": self._texto_ui(self.ui.disenar_viga_varillas_superior),
-            "disenar_viga_diametro_superior": self._texto_ui(self.ui.disenar_viga_diametro_superior),
-            "disenar_viga_diametro_transversal": self._texto_ui(self.ui.disenar_viga_diametro_transversal),
-            "disenar_viga_espaciamiento": self._texto_ui(self.ui.disenar_viga_espaciamiento),
+            "viga_base": self._texto_ui(self.ui.viga_base),
+            "viga_altura": self._texto_ui(self.ui.viga_altura),
+            "viga_recubrimiento": self._texto_ui(self.ui.viga_recubrimiento),
+            "viga_varillas_inferiores": self._texto_ui(self.ui.viga_varillas_inferiores),
+            "viga_diametro_inferior": self._texto_ui(self.ui.viga_diametro_inferior),
+            "viga_varillas_superiores": self._texto_ui(self.ui.viga_varillas_superiores),
+            "viga_diametro_superior": self._texto_ui(self.ui.viga_diametro_superior),
+            "viga_diametro_estribo": self._texto_ui(self.ui.viga_diametro_estribo),
+            "viga_espaciamiento_estribo": self._texto_ui(self.ui.viga_espaciamiento_estribo),
         })
 
         if (self.ui.seccion_analisis.currentText() or "").strip().lower() == "viga":
@@ -690,113 +1360,118 @@ class VentanaPrincipal(QMainWindow):
             self.propiedades_viga()
 
         self.invalidar_resultados_y_apagar_fibras()
-        self._invalidar_asce_persistencia()
-        self._mark_dirty()
-        
-    @Slot()
-    def mostrar_columna(self):
-        self.ui.stackedWidget_seccion.setCurrentWidget(self.ui.pg_columna)
-        self.seccion_columna_controller = SeccionColumnaController(
-            self.ui, self.seccion_columna_data, self._wrap_dirty(self.actualizar_seccion_columna_data)
-        )
-        self.ui.disenar_columna_nombre.setText(str(self.proyecto_data.get("descripcion_seccion", "")))
-        #SeccionColumnaGrafico(self.ui.cuadricula_seccion, self.seccion_columna_data, ui=self.ui, show_highlight=True)
-        self.mostrar_grafico_seccion()
-        self.propiedades_columna()
-        # <<< conecta todos los lineedit de pg_columna
-        self._wire_dirty_lineedits(self.ui.pg_columna)
+        self._invalidar_asce_persistencia()  
 
-    def propiedades_columna(self):
-        b = float(self.seccion_columna_data.get("disenar_columna_base", "0"))
-        h = float(self.seccion_columna_data.get("disenar_columna_altura", "0"))
-        n_x = int((self.seccion_columna_data.get("disenar_columna_varillasX_2", "0")))
-        n_y = int((self.seccion_columna_data.get("disenar_columna_varillasY_2", "0")))
-        dlong = float(self.seccion_columna_data.get("disenar_columna_diametro_longitudinal_2", "0"))
-        desq = float(self.seccion_columna_data.get("disenar_columna_diametro_longitudinal_esq", "0"))
-        Ag = round(b * h, 2)
-        n_b_esq = 4
-        n_b_long = (n_x * 2 + (n_y - 2) * 2) - n_b_esq
-        As = round((n_b_long * np.pi / 4 * (dlong / 10) ** 2) + (n_b_esq * np.pi / 4 * (desq / 10) ** 2), 2)
-        rho = round(As / Ag * 100, 4)
-        self.ui.columna_area_gruesa.setText(str(Ag))
-        self.ui.columna_total_as.setText(str(As))
-        self.ui.columna_rho.setText(str(rho))
-
-    def actualizar_seccion_columna_data(self, datos):
+    def calcular_columna_data(self, datos):
         self.seccion_columna_data = datos.copy()
+
+        self.calcular_materiales()
         self.mostrar_grafico_seccion()
-        self.invalidar_resultados_y_apagar_fibras()
         self.propiedades_columna()
+        self._invalidar_asce_persistencia()
 
         direccion_txt = self.ui.direccion_analisis.currentText().strip().lower()
         eje = "x" if direccion_txt.endswith("x") else "y"
 
-        resultados = calcular_resultados_seccion(
-            datos_hormigon=self.material_hormigon_data,
-            datos_acero=self.material_acero_data,
+        resultados = self.calcular_resultados_actuales(
             datos_seccion=self.seccion_columna_data,
-            datos_fibras=self.capas_fibras_data,
             tipo_seccion="columna",
             eje=eje,
         )
 
-        self.mc_matriz = resultados["mc_matriz"]
-        self.mc_series = resultados["mc_series"]
-        self.mc_parametros = resultados.get("mc_parametros", {})
-        self.di_matriz = resultados["di_matriz"]
-        self.di_series = resultados["di_series"]
+        self.guardar_resultados_analisis(
+            resultados=resultados,
+            tipo_seccion="columna",
+            eje=eje,
+        )
+
+    def calcular_viga_data(self, datos):
+        self.seccion_viga_data = datos.copy()
+
+        self.calcular_materiales()
+        self.mostrar_grafico_seccion()
+        self.propiedades_viga()
+        self._invalidar_asce_persistencia()
+
+        resultados = self.calcular_resultados_actuales(
+            datos_seccion=self.seccion_viga_data,
+            tipo_seccion="viga",
+            eje="x",
+        )
+
+        self.guardar_resultados_analisis(
+            resultados=resultados,
+            tipo_seccion="viga",
+            eje="x",
+        )
+
+    @Slot()
+    def mostrar_columna(self):
+        self.ui.stackedWidget_seccion.setCurrentWidget(self.ui.pg_columna)
+        self.seccion_columna_controller = SeccionColumnaController(
+            self.ui,
+            self.seccion_columna_data,
+            self._wrap_dirty(self.calcular_columna_data)
+            )
+
+        self.ui.disenar_columna_nombre.setText(str(self.proyecto_data.get("proyecto_seccion", "")))
+        self.mostrar_grafico_seccion()
+        self.propiedades_columna()
+        
+        # Conecta todos los lineedit de pg_columna
+        if not hasattr(self, "_lineedits_columna_conectados"):
+            self._wire_dirty_lineedits(self.ui.pg_columna)
+            self._lineedits_columna_conectados = True
+
+    def propiedades_columna(self):
+        """El resumen de columna se actualiza desde SeccionColumnaController."""
+        controlador = getattr(self, "seccion_columna_controller", None)
+
+        if controlador is not None and hasattr(controlador, "actualizar_resumen"):
+            controlador.actualizar_resumen()
+
+    def actualizar_seccion_columna_data(self, datos):
+        self.seccion_columna_data = datos.copy()
+
+        self.mostrar_grafico_seccion()
+        self.propiedades_columna()
+
+        self.invalidar_resultados_y_apagar_fibras()
+        self._invalidar_asce_persistencia()
 
     @Slot()
     def mostrar_viga(self):
         self.ui.stackedWidget_seccion.setCurrentWidget(self.ui.pg_viga)
         self.seccion_viga_controller = SeccionVigaController(
-            self.ui, self.seccion_viga_data, self._wrap_dirty(self.actualizar_seccion_viga_data)
-        )
-        self.ui.disenar_viga_nombre.setText(str(self.proyecto_data.get("descripcion_seccion", "")))
-        #SeccionVigaGrafico(self.ui.cuadricula_seccion, self.seccion_viga_data, ui=self.ui, show_highlight=True)
+            self.ui,
+            self.seccion_viga_data,
+            self._wrap_dirty(self.calcular_viga_data)
+            )
+
+        self.ui.disenar_viga_nombre.setText(str(self.proyecto_data.get("proyecto_seccion", "")))
         self.mostrar_grafico_seccion()
         self.propiedades_viga()
-        # <<< conecta todos los lineedit de pg_viga
-        self._wire_dirty_lineedits(self.ui.pg_viga)
+        
+        # Conecta todos los lineedit de pg_viga
+        if not hasattr(self, "_lineedits_viga_conectados"):
+            self._wire_dirty_lineedits(self.ui.pg_viga)
+            self._lineedits_viga_conectados = True
 
     def propiedades_viga(self):
-        b = float(self.seccion_viga_data.get("disenar_viga_base", "0"))
-        h = float(self.seccion_viga_data.get("disenar_viga_altura", "0"))
-        n_sup = int((self.seccion_viga_data.get("disenar_viga_varillas_superior", "0")))
-        n_inf = int((self.seccion_viga_data.get("disenar_viga_varillas_inferior", "0")))
-        d_sup = float(self.seccion_viga_data.get("disenar_viga_diametro_superior", "0"))
-        d_inf = float(self.seccion_viga_data.get("disenar_viga_diametro_inferior", "0"))
-        Ag = round(b * h, 2)
-        As_sup = round(n_sup * np.pi / 4 * (d_sup / 10) ** 2, 2)
-        As_inf = round(n_inf * np.pi / 4 * (d_inf / 10) ** 2, 2)
-        rho_sup = round(As_sup / Ag * 100, 4)
-        rho_inf = round(As_inf / Ag * 100, 4)
-        self.ui.viga_area_gruesa.setText(str(Ag))
-        self.ui.viga_as_sup.setText(str(As_sup))
-        self.ui.viga_as_inf.setText(str(As_inf))
-        self.ui.viga_rho_sup.setText(str(rho_sup))
-        self.ui.viga_rho_inf.setText(str(rho_inf))
+        """El resumen de viga se actualiza desde SeccionVigaController."""
+        controlador = getattr(self, "seccion_viga_controller", None)
+
+        if controlador is not None and hasattr(controlador, "actualizar_resumen"):
+            controlador.actualizar_resumen()
 
     def actualizar_seccion_viga_data(self, datos):
         self.seccion_viga_data = datos.copy()
+
         self.mostrar_grafico_seccion()
-        self.invalidar_resultados_y_apagar_fibras()
         self.propiedades_viga()
 
-        resultados = calcular_resultados_seccion(
-            datos_hormigon=self.material_hormigon_data,
-            datos_acero=self.material_acero_data,
-            datos_seccion=self.seccion_viga_data,
-            datos_fibras=self.capas_fibras_data,
-            tipo_seccion="viga",
-            eje="x",
-        )
-
-        self.mc_matriz = resultados["mc_matriz"]
-        self.mc_series = resultados["mc_series"]
-        self.mc_parametros = resultados.get("mc_parametros", {})
-        self.di_matriz = resultados["di_matriz"]
-        self.di_series = resultados["di_series"]
+        self.invalidar_resultados_y_apagar_fibras()
+        self._invalidar_asce_persistencia()
 
     def menu_nuevo(self):
         if not self._maybe_save_changes():
@@ -805,16 +1480,17 @@ class VentanaPrincipal(QMainWindow):
         # Limpiar ruta y resultados
         self._invalidar_asce_persistencia()
         self._project_path = None
-        self.mc_matriz = None
-        self.mc_series = {}
-        self.mc_parametros = {}
-        self.di_matriz = None
-        self.di_series = {}
+
+        self.actualizar_estado_proyecto(
+            marcar_dirty=True,
+            invalidar_resultados=True,
+            )
+
         # Refrescar UI
         self.actualizar_lineedit_materiales()
-        self.ui.descripcion_proyecto.setText(self.proyecto_data["descripcion_proyecto"])
-        self.ui.descripcion_ingeniero.setText(self.proyecto_data["descripcion_ingeniero"])
-        self.ui.descripcion_seccion.setText(self.proyecto_data["descripcion_seccion"])
+        self.ui.proyecto_nombre.setText(self.proyecto_data["proyecto_nombre"])
+        self.ui.proyecto_ingeniero.setText(self.proyecto_data["proyecto_ingeniero"])
+        self.ui.proyecto_seccion.setText(self.proyecto_data["proyecto_seccion"])
         # Forzar vista inicial
         idx = self.ui.seccion_analisis.findText("Columna")
         if idx >= 0:
@@ -856,16 +1532,13 @@ class VentanaPrincipal(QMainWindow):
         self.close()
 
     # ---------------- Eventos de ventana ----------------
-
     def closeEvent(self, event):
         if self._maybe_save_changes():
             event.accept()
         else:
             event.ignore()
 
-
 # ---------------- main ----------------
-
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = VentanaPrincipal()

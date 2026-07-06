@@ -186,9 +186,9 @@ def construir_diagramas(My, phi_y, EI, Long, Lp, a, b_par, c, n=100):
         "curv_fluencia_asce": phi_y,
         "m_maximo_asce": Mu,
         "curv_m_max_asce": Cpts[2],
-        "m_ultimo_asce": MR,
-        "curv_ultima_asce": Cpts[4],
-        "ductilidad_asce": Cpts[4] / phi_y if phi_y != 0 else np.nan,
+        "m_ultimo_asce": Mu,
+        "curv_ultima_asce": Cpts[2],
+        "ductilidad_asce": Cpts[2] / phi_y if phi_y != 0 else np.nan,
     }
     return M, curv, Mr, rot, params
 
