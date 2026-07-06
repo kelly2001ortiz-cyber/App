@@ -17,23 +17,23 @@ class Ui_definir_seccion(object):
         definir_seccion.resize(258, 310)
         definir_seccion.setWindowTitle("")
 
-        self.groupBox = QGroupBox(definir_seccion)
-        self.groupBox.setObjectName("groupBox")
-        self.groupBox.setGeometry(QRect(10, 10, 231, 101))
+        self.grupo_informacion_general = QGroupBox(definir_seccion)
+        self.grupo_informacion_general.setObjectName("grupo_informacion_general")
+        self.grupo_informacion_general.setGeometry(QRect(10, 10, 231, 101))
 
-        self.label = QLabel(self.groupBox)
-        self.label.setObjectName("label")
-        self.label.setGeometry(QRect(30, 30, 101, 16))
+        self.lbl_nombre_material = QLabel(self.grupo_informacion_general)
+        self.lbl_nombre_material.setObjectName("lbl_nombre_material")
+        self.lbl_nombre_material.setGeometry(QRect(30, 30, 101, 16))
 
-        self.label_3 = QLabel(self.groupBox)
-        self.label_3.setObjectName("label_3")
-        self.label_3.setGeometry(QRect(30, 60, 101, 16))
+        self.lbl_esfuerzo_compresion_fc = QLabel(self.grupo_informacion_general)
+        self.lbl_esfuerzo_compresion_fc.setObjectName("lbl_esfuerzo_compresion_fc")
+        self.lbl_esfuerzo_compresion_fc.setGeometry(QRect(30, 60, 101, 16))
 
-        self.nombre_definir_seccion = QLineEdit(self.groupBox)
+        self.nombre_definir_seccion = QLineEdit(self.grupo_informacion_general)
         self.nombre_definir_seccion.setObjectName("nombre_definir_seccion")
         self.nombre_definir_seccion.setGeometry(QRect(120, 30, 81, 22))
 
-        self.material_definir_seccion = QComboBox(self.groupBox)
+        self.material_definir_seccion = QComboBox(self.grupo_informacion_general)
         self.material_definir_seccion.setObjectName("material_definir_seccion")
         self.material_definir_seccion.setGeometry(QRect(120, 60, 81, 22))
 
@@ -70,9 +70,9 @@ class Ui_definir_seccion(object):
 
     def retranslateUi(self, definir_seccion):
         definir_seccion.setWindowTitle(QCoreApplication.translate("definir_seccion", u"Definir Sección", None))
-        self.groupBox.setTitle(QCoreApplication.translate("definir_seccion", u"Información General", None))
-        self.label.setText(QCoreApplication.translate("definir_seccion", u"Nombre", None))
-        self.label_3.setText(QCoreApplication.translate("definir_seccion", u"Material", None))
+        self.grupo_informacion_general.setTitle(QCoreApplication.translate("definir_seccion", u"Información General", None))
+        self.lbl_nombre_material.setText(QCoreApplication.translate("definir_seccion", u"Nombre", None))
+        self.lbl_esfuerzo_compresion_fc.setText(QCoreApplication.translate("definir_seccion", u"Material", None))
         self.nombre_definir_seccion.setText(QCoreApplication.translate("definir_seccion", u"V40x60", None))
         self.groupBox_4.setTitle(QCoreApplication.translate("definir_seccion", u"Tipo de Sección", None))
         self.label_31.setText(QCoreApplication.translate("definir_seccion", u"kg", None))

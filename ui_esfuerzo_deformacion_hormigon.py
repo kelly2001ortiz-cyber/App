@@ -1,101 +1,275 @@
-# -*- coding: utf-8 -*-
+from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QGridLayout,
+    QSizePolicy,
+    QWidget,
+)
 
-################################################################################
-## Form generated from reading UI file 'esfuerzo_deformacion_hormigonmJFdkQ.ui'
-##
-## Created by: Qt User Interface Compiler version 6.4.3
-##
-## WARNING! All changes made in this file will be lost when recompiling UI file!
-################################################################################
 
-from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
-    QMetaObject, QObject, QPoint, QRect,
-    QSize, QTime, QUrl, Qt)
-from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
-    QFont, QFontDatabase, QGradient, QIcon,
-    QImage, QKeySequence, QLinearGradient, QPainter,
-    QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QGroupBox,
-    QLabel, QLineEdit, QPushButton, QSizePolicy,
-    QWidget)
+class ValueLabel(QLabel):
+    """Valor mostrado como texto de resumen, compatible con widgets antiguos."""
+
+    def __init__(self, parent=None, suffix=""):
+        super().__init__(parent)
+        self._raw_text = ""
+        self._suffix = suffix.strip()
+        self.setProperty("summaryValue", True)
+
+    def setReadOnly(self, _read_only=True):
+        pass
+
+    def setText(self, texto):
+        self._raw_text = "" if texto is None else str(texto)
+        visible = self._raw_text
+        if self._suffix and visible and visible != "--":
+            if self._suffix not in visible:
+                visible = f"{visible} {self._suffix}"
+        super().setText(visible)
+
+    def rawText(self):
+        return self._raw_text
+
 
 class Ui_esfuerzo_deformacion_hormigon(object):
     def setupUi(self, esfuerzo_deformacion_hormigon):
         if not esfuerzo_deformacion_hormigon.objectName():
-            esfuerzo_deformacion_hormigon.setObjectName(u"esfuerzo_deformacion_hormigon")
-        esfuerzo_deformacion_hormigon.resize(993, 486)
-        esfuerzo_deformacion_hormigon.setMinimumSize(QSize(993, 486))
-        esfuerzo_deformacion_hormigon.setMaximumSize(QSize(993, 486))
-        self.groupBox_16 = QGroupBox(esfuerzo_deformacion_hormigon)
-        self.groupBox_16.setObjectName(u"groupBox_16")
-        self.groupBox_16.setEnabled(True)
-        self.groupBox_16.setGeometry(QRect(10, 150, 351, 121))
-        self.checkBox_4 = QCheckBox(self.groupBox_16)
-        self.checkBox_4.setObjectName(u"checkBox_4")
-        self.checkBox_4.setGeometry(QRect(30, 90, 141, 20))
-        self.checkBox_3 = QCheckBox(self.groupBox_16)
-        self.checkBox_3.setObjectName(u"checkBox_3")
-        self.checkBox_3.setGeometry(QRect(30, 60, 141, 20))
-        self.checkBox_2 = QCheckBox(self.groupBox_16)
-        self.checkBox_2.setObjectName(u"checkBox_2")
-        self.checkBox_2.setGeometry(QRect(30, 30, 76, 20))
-        self.groupBox_2 = QGroupBox(esfuerzo_deformacion_hormigon)
-        self.groupBox_2.setObjectName(u"groupBox_2")
-        self.groupBox_2.setGeometry(QRect(10, 10, 351, 131))
-        self.label_2 = QLabel(self.groupBox_2)
-        self.label_2.setObjectName(u"label_2")
-        self.label_2.setGeometry(QRect(30, 30, 121, 16))
-        self.label_7 = QLabel(self.groupBox_2)
-        self.label_7.setObjectName(u"label_7")
-        self.label_7.setGeometry(QRect(30, 60, 151, 16))
-        self.label_8 = QLabel(self.groupBox_2)
-        self.label_8.setObjectName(u"label_8")
-        self.label_8.setGeometry(QRect(30, 90, 151, 16))
-        self.nombre_hormigon = QLineEdit(self.groupBox_2)
-        self.nombre_hormigon.setObjectName(u"nombre_hormigon")
-        self.nombre_hormigon.setGeometry(QRect(190, 30, 81, 22))
-        self.nombre_hormigon.setReadOnly(True)
-        self.esfuerzo_fc = QLineEdit(self.groupBox_2)
-        self.esfuerzo_fc.setObjectName(u"esfuerzo_fc")
-        self.esfuerzo_fc.setGeometry(QRect(190, 60, 81, 22))
-        self.esfuerzo_fc.setReadOnly(True)
-        self.label_9 = QLabel(self.groupBox_2)
-        self.label_9.setObjectName(u"label_9")
-        self.label_9.setGeometry(QRect(280, 60, 51, 16))
-        self.label_10 = QLabel(self.groupBox_2)
-        self.label_10.setObjectName(u"label_10")
-        self.label_10.setGeometry(QRect(280, 90, 51, 16))
-        self.modulo_Ec = QLineEdit(self.groupBox_2)
-        self.modulo_Ec.setObjectName(u"modulo_Ec")
-        self.modulo_Ec.setGeometry(QRect(190, 90, 81, 22))
-        self.modulo_Ec.setReadOnly(True)
-        self.cuadricula_ed_hormigon = QWidget(esfuerzo_deformacion_hormigon)
-        self.cuadricula_ed_hormigon.setObjectName(u"cuadricula_ed_hormigon")
-        self.cuadricula_ed_hormigon.setGeometry(QRect(380, 20, 600, 450))
-        self.btn_mostrar_tabla_ed_h = QPushButton(esfuerzo_deformacion_hormigon)
-        self.btn_mostrar_tabla_ed_h.setObjectName(u"btn_mostrar_tabla_ed_h")
-        self.btn_mostrar_tabla_ed_h.setGeometry(QRect(10, 280, 101, 24))
+            esfuerzo_deformacion_hormigon.setObjectName("esfuerzo_deformacion_hormigon")
+
+        esfuerzo_deformacion_hormigon.resize(1000, 500)
+        esfuerzo_deformacion_hormigon.setMinimumSize(QSize(1000, 500))
+        esfuerzo_deformacion_hormigon.setMaximumSize(QSize(1000, 500))
+
+        self.ancho_panel_izquierdo = 350
+        self.ancho_label = 170
+        self.ancho_campo = 145
+        self.alto_campo = 24
+        self.ancho_unidad = 55
+        self.ancho_boton_tabla = 120
+        self.alto_boton_tabla = 26
+
+        self.layout_principal = QHBoxLayout(esfuerzo_deformacion_hormigon)
+        self.layout_principal.setObjectName("layout_principal")
+        self.layout_principal.setContentsMargins(12, 12, 12, 12)
+        self.layout_principal.setSpacing(14)
+
+        self._crear_panel_izquierdo(esfuerzo_deformacion_hormigon)
+        self._crear_panel_derecho(esfuerzo_deformacion_hormigon)
 
         self.retranslateUi(esfuerzo_deformacion_hormigon)
-
         QMetaObject.connectSlotsByName(esfuerzo_deformacion_hormigon)
-    # setupUi
 
+    # ------------------------------------------------------------------
+    # UI
+    # ------------------------------------------------------------------
+    def _crear_panel_izquierdo(self, parent):
+        self.panel_izquierdo = QWidget(parent)
+        self.panel_izquierdo.setObjectName("panel_izquierdo")
+        self.panel_izquierdo.setFixedWidth(self.ancho_panel_izquierdo)
+
+        self.layout_panel_izquierdo = QVBoxLayout(self.panel_izquierdo)
+        self.layout_panel_izquierdo.setObjectName("layout_panel_izquierdo")
+        self.layout_panel_izquierdo.setContentsMargins(0, 0, 0, 0)
+        self.layout_panel_izquierdo.setSpacing(10)
+
+        self._crear_informacion_general()
+        self._crear_modelos_constitutivos()
+        self._crear_boton_tabla()
+
+        self.layout_principal.addWidget(self.panel_izquierdo)
+
+    def _crear_informacion_general(self):
+        self.grupo_informacion_general = self._crear_card(self.panel_izquierdo, "Información General", "grupo_informacion_general")
+        self.grupo_informacion_general.setFixedHeight(135)
+        self.layout_panel_izquierdo.addWidget(self.grupo_informacion_general)
+
+        self.layout_informacion_general = QGridLayout(self.grupo_informacion_general.contenido)
+        self.layout_informacion_general.setObjectName("layout_informacion_general")
+        self.layout_informacion_general.setContentsMargins(18, 10, 12, 12)
+        self.layout_informacion_general.setHorizontalSpacing(8)
+        self.layout_informacion_general.setVerticalSpacing(7)
+
+        self.lbl_nombre_material = self._label("lbl_nombre_material", self.grupo_informacion_general.contenido, self.ancho_label)
+        self.lbl_esfuerzo_compresion_fc = self._label("lbl_esfuerzo_compresion_fc", self.grupo_informacion_general.contenido, self.ancho_label)
+        self.lbl_modulo_elasticidad_ec = self._label("lbl_modulo_elasticidad_ec", self.grupo_informacion_general.contenido, self.ancho_label)
+
+        self.input_nombre_material = self._value_label("input_nombre_material", self.grupo_informacion_general.contenido)
+        self.input_esfuerzo_compresion_fc = self._value_label("input_esfuerzo_compresion_fc", self.grupo_informacion_general.contenido, suffix="kg/cm²")
+        self.input_modulo_elasticidad_ec = self._value_label("input_modulo_elasticidad_ec", self.grupo_informacion_general.contenido, suffix="kg/cm²")
+
+        self.lbl_unidad_esfuerzo_fc = self._unit_label("lbl_unidad_esfuerzo_fc", self.grupo_informacion_general.contenido)
+        self.lbl_unidad_modulo_ec = self._unit_label("lbl_unidad_modulo_ec", self.grupo_informacion_general.contenido)
+        self.lbl_unidad_esfuerzo_fc.hide()
+        self.lbl_unidad_modulo_ec.hide()
+
+        self._add_form_row(self.layout_informacion_general, 0, self.lbl_nombre_material, self.input_nombre_material)
+        self._add_form_row(self.layout_informacion_general, 1, self.lbl_esfuerzo_compresion_fc, self.input_esfuerzo_compresion_fc, self.lbl_unidad_esfuerzo_fc)
+        self._add_form_row(self.layout_informacion_general, 2, self.lbl_modulo_elasticidad_ec, self.input_modulo_elasticidad_ec, self.lbl_unidad_modulo_ec)
+
+    def _crear_modelos_constitutivos(self):
+        self.grupo_modelos_constitutivos = self._crear_card(self.panel_izquierdo, "Modelos Constitutivos", "grupo_modelos_constitutivos")
+        self.grupo_modelos_constitutivos.setFixedHeight(130)
+        self.layout_panel_izquierdo.addWidget(self.grupo_modelos_constitutivos)
+
+        self.layout_modelos_constitutivos = QVBoxLayout(self.grupo_modelos_constitutivos.contenido)
+        self.layout_modelos_constitutivos.setObjectName("layout_modelos_constitutivos")
+        self.layout_modelos_constitutivos.setContentsMargins(35, 10, 14, 12)
+        self.layout_modelos_constitutivos.setSpacing(8)
+
+        self.check_modelo_hognestad = QCheckBox(self.grupo_modelos_constitutivos.contenido)
+        self.check_modelo_hognestad.setObjectName("check_modelo_hognestad")
+        self.check_modelo_hognestad.setChecked(True)
+
+        self.check_modelo_mander_no_confinado = QCheckBox(self.grupo_modelos_constitutivos.contenido)
+        self.check_modelo_mander_no_confinado.setObjectName("check_modelo_mander_no_confinado")
+        self.check_modelo_mander_no_confinado.setChecked(True)
+
+        self.check_modelo_mander_confinado = QCheckBox(self.grupo_modelos_constitutivos.contenido)
+        self.check_modelo_mander_confinado.setObjectName("check_modelo_mander_confinado")
+        self.check_modelo_mander_confinado.setChecked(True)
+
+        self.layout_modelos_constitutivos.addWidget(self.check_modelo_hognestad)
+        self.layout_modelos_constitutivos.addWidget(self.check_modelo_mander_no_confinado)
+        self.layout_modelos_constitutivos.addWidget(self.check_modelo_mander_confinado)
+        self.layout_modelos_constitutivos.addStretch()
+
+    def _crear_boton_tabla(self):
+        self.btn_mostrar_tabla = QPushButton(self.panel_izquierdo)
+        self.btn_mostrar_tabla.setObjectName("btn_mostrar_tabla")
+        self.btn_mostrar_tabla.setFixedSize(self.ancho_boton_tabla, self.alto_boton_tabla)
+
+        self.layout_boton_tabla = QHBoxLayout()
+        self.layout_boton_tabla.setObjectName("layout_boton_tabla")
+        self.layout_boton_tabla.setContentsMargins(2, 0, 0, 0)
+        self.layout_boton_tabla.addWidget(self.btn_mostrar_tabla)
+        self.layout_boton_tabla.addStretch()
+
+        self.layout_panel_izquierdo.addLayout(self.layout_boton_tabla)
+        self.layout_panel_izquierdo.addStretch()
+
+    def _crear_panel_derecho(self, parent):
+        self.panel_derecho = QWidget(parent)
+        self.panel_derecho.setObjectName("panel_derecho")
+
+        self.layout_panel_derecho = QVBoxLayout(self.panel_derecho)
+        self.layout_panel_derecho.setObjectName("layout_panel_derecho")
+        self.layout_panel_derecho.setContentsMargins(0, 0, 0, 0)
+        self.layout_panel_derecho.setSpacing(0)
+
+        self.frame_grafica_esfuerzo_deformacion = QFrame(self.panel_derecho)
+        self.frame_grafica_esfuerzo_deformacion.setObjectName("frame_grafica_esfuerzo_deformacion")
+        self.frame_grafica_esfuerzo_deformacion.setFrameShape(QFrame.Shape.StyledPanel)
+        self.frame_grafica_esfuerzo_deformacion.setMinimumSize(QSize(610, 430))
+        self.frame_grafica_esfuerzo_deformacion.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+
+        self.layout_frame_grafica = QVBoxLayout(self.frame_grafica_esfuerzo_deformacion)
+        self.layout_frame_grafica.setObjectName("layout_frame_grafica")
+        self.layout_frame_grafica.setContentsMargins(8, 8, 8, 8)
+        self.layout_frame_grafica.setSpacing(0)
+
+        self.contenedor_grafico_esfuerzo_deformacion = QWidget(self.frame_grafica_esfuerzo_deformacion)
+        self.contenedor_grafico_esfuerzo_deformacion.setObjectName("contenedor_grafico_esfuerzo_deformacion")
+        self.contenedor_grafico_esfuerzo_deformacion.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+
+        self.layout_contenedor_grafico = QVBoxLayout(self.contenedor_grafico_esfuerzo_deformacion)
+        self.layout_contenedor_grafico.setObjectName("layout_contenedor_grafico")
+        self.layout_contenedor_grafico.setContentsMargins(0, 0, 0, 0)
+        self.layout_contenedor_grafico.setSpacing(0)
+
+        self.layout_frame_grafica.addWidget(self.contenedor_grafico_esfuerzo_deformacion, 1)
+        self.layout_panel_derecho.addWidget(self.frame_grafica_esfuerzo_deformacion, 1)
+        self.layout_principal.addWidget(self.panel_derecho, 1)
+
+    # ------------------------------------------------------------------
+    # HELPERS
+    # ------------------------------------------------------------------
+    def _crear_card(self, parent, titulo, object_name):
+        frame = QFrame(parent)
+        frame.setObjectName(object_name)
+        frame.setFrameShape(QFrame.StyledPanel)
+        frame.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+
+        layout = QVBoxLayout(frame)
+        layout.setObjectName(f"layout_{object_name}")
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        label_titulo = QLabel(titulo, frame)
+        label_titulo.setObjectName(f"titulo_{object_name}")
+        font = QFont()
+        font.setBold(True)
+        label_titulo.setFont(font)
+        label_titulo.setMinimumHeight(26)
+        label_titulo.setMaximumHeight(26)
+        label_titulo.setContentsMargins(10, 0, 10, 0)
+        layout.addWidget(label_titulo)
+
+        contenido = QWidget(frame)
+        contenido.setObjectName(f"contenido_{object_name}")
+        contenido.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        layout.addWidget(contenido)
+
+        frame.contenido = contenido
+        frame.titulo = label_titulo
+        return frame
+
+    def _label(self, object_name, parent, ancho):
+        label = QLabel(parent)
+        label.setObjectName(object_name)
+        label.setFixedWidth(ancho)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        return label
+
+    def _unit_label(self, object_name, parent):
+        label = QLabel(parent)
+        label.setObjectName(object_name)
+        label.setFixedWidth(self.ancho_unidad)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        return label
+
+    def _value_label(self, object_name, parent, suffix=""):
+        label = ValueLabel(parent, suffix=suffix)
+        label.setObjectName(object_name)
+        label.setFixedSize(self.ancho_campo, self.alto_campo)
+        label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        return label
+
+    def _add_form_row(self, grid, row, label, field, unit=None):
+        grid.addWidget(label, row, 0)
+        grid.addWidget(field, row, 1)
+        if unit is not None:
+            grid.addWidget(unit, row, 2)
+
+    # ------------------------------------------------------------------
+    # TEXTOS
+    # ------------------------------------------------------------------
     def retranslateUi(self, esfuerzo_deformacion_hormigon):
-        esfuerzo_deformacion_hormigon.setWindowTitle(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Diagrama Esfuerzo-Deformaci\u00f3n", None))
-        self.groupBox_16.setTitle(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Modelos Constitutivos", None))
-        self.checkBox_4.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Mander Confinado", None))
-        self.checkBox_3.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Mander No Confinado", None))
-        self.checkBox_2.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Hognestad", None))
-        self.groupBox_2.setTitle(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Informaci\u00f3n General", None))
-        self.label_2.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Nombre del material", None))
-        self.label_7.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Esfuerzo de compresi\u00f3n, f'c", None))
-        self.label_8.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"M\u00f3dulo de Elasticidad, Ec", None))
-        self.nombre_hormigon.setText("")
-        self.esfuerzo_fc.setText("")
-        self.label_9.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"kg/cm\u00b2", None))
-        self.label_10.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"kg/cm\u00b2", None))
-        self.modulo_Ec.setText("")
-        self.btn_mostrar_tabla_ed_h.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", u"Mostrar Tabla", None))
-    # retranslateUi
+        esfuerzo_deformacion_hormigon.setWindowTitle(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Diagrama Esfuerzo-Deformación", None))
 
+        self.grupo_informacion_general.titulo.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Información General", None))
+        self.lbl_nombre_material.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Nombre del material", None))
+        self.lbl_esfuerzo_compresion_fc.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Esfuerzo de compresión, f'c", None))
+        self.lbl_modulo_elasticidad_ec.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Módulo de Elasticidad, Ec", None))
+        self.input_nombre_material.setText("")
+        self.input_esfuerzo_compresion_fc.setText("")
+        self.input_modulo_elasticidad_ec.setText("")
+        self.lbl_unidad_esfuerzo_fc.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "kg/cm²", None))
+        self.lbl_unidad_modulo_ec.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "kg/cm²", None))
+
+        self.grupo_modelos_constitutivos.titulo.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Modelos Constitutivos", None))
+        self.check_modelo_hognestad.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Hognestad", None))
+        self.check_modelo_mander_no_confinado.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Mander no confinado", None))
+        self.check_modelo_mander_confinado.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Mander confinado", None))
+        self.btn_mostrar_tabla.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Mostrar Tabla", None))
