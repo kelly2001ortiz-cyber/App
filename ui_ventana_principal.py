@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpacerItem,
     QStackedWidget,
-    QStatusBar,
     QToolBar,
     QToolButton,
     QVBoxLayout,
@@ -80,7 +79,7 @@ class ValueLabel(QLabel):
 
 class Ui_ventana_principal(object):
     PANEL_ANCHO = 350
-    PANEL_RESUMEN_ANCHO = 315
+    PANEL_RESUMEN_ANCHO = 275
     PANEL_RESUMEN_COLAPSADO_ANCHO = 35
     CAMPO_ANCHO = 125
     COMBO_ANCHO = 125
@@ -93,7 +92,7 @@ class Ui_ventana_principal(object):
             ventana_principal.setObjectName("ventana_principal")
 
         ventana_principal.resize(1280, 720)
-        ventana_principal.setMinimumSize(QSize(1100, 650))
+        ventana_principal.setMinimumSize(QSize(1024, 576))
 
         self._crear_acciones(ventana_principal)
         self._crear_central_widget(ventana_principal)
@@ -162,28 +161,40 @@ class Ui_ventana_principal(object):
 
         self.actionCapas_de_Fibras = QAction(ventana_principal)
         self.actionCapas_de_Fibras.setObjectName("actionCapas_de_Fibras")
+        self.actionCapas_de_Fibras.setIcon(self._icono("New folder/definir_fibras.png"))
+
+        self.actionParametros_Analisis = QAction(ventana_principal)
+        self.actionParametros_Analisis.setObjectName("actionParametros_Analisis")
+        self.actionParametros_Analisis.setIcon(self._icono("New folder/definir_parametros_analisis.png"))
 
         self.actionCapas_de_Fibras_2 = QAction(ventana_principal)
         self.actionCapas_de_Fibras_2.setObjectName("actionCapas_de_Fibras_2")
         self.actionCapas_de_Fibras_2.setCheckable(True)
+        self.actionCapas_de_Fibras_2.setIcon(self._icono("New folder/definir_fibras.png"))
 
         self.actionDiagrama_de_iteracion = QAction(ventana_principal)
         self.actionDiagrama_de_iteracion.setObjectName("actionDiagrama_de_iteracion")
-
+        self.actionDiagrama_de_iteracion.setIcon(self._icono("New folder/diagrama_interaccion.png"))
+        
         self.actionDiagrama_M_C = QAction(ventana_principal)
         self.actionDiagrama_M_C.setObjectName("actionDiagrama_M_C")
+        self.actionDiagrama_M_C.setIcon(self._icono("New folder/momento_curvatura.png"))
 
         self.actionDiagrama_ASCE = QAction(ventana_principal)
         self.actionDiagrama_ASCE.setObjectName("actionDiagrama_ASCE")
+        self.actionDiagrama_ASCE.setIcon(self._icono("New folder/asce_sei_41.png"))
 
         self.actionHormig_n_2 = QAction(ventana_principal)
         self.actionHormig_n_2.setObjectName("actionHormig_n_2")
+        self.actionHormig_n_2.setIcon(self._icono("New folder/material_hormigon.png"))
 
         self.actionAcero_2 = QAction(ventana_principal)
         self.actionAcero_2.setObjectName("actionAcero_2")
+        self.actionAcero_2.setIcon(self._icono("New folder/material_acero.png"))
 
         self.actionDocumentaci_n = QAction(ventana_principal)
         self.actionDocumentaci_n.setObjectName("actionDocumentaci_n")
+        self.actionDocumentaci_n.setIcon(self._icono("New folder/documentacion.png"))
 
     # ------------------------------------------------------------------
     # ESTRUCTURA PRINCIPAL
@@ -194,8 +205,8 @@ class Ui_ventana_principal(object):
 
         self.verticalLayout_5 = QVBoxLayout(self.centralwidget)
         self.verticalLayout_5.setObjectName("verticalLayout_5")
-        self.verticalLayout_5.setContentsMargins(0, 0, 0, 0)
-        self.verticalLayout_5.setSpacing(0)
+        self.verticalLayout_5.setContentsMargins(5, 8, 5, 8)
+        self.verticalLayout_5.setSpacing(10)
 
         self.frame_2 = QFrame(self.centralwidget)
         self.frame_2.setObjectName("frame_2")
@@ -323,6 +334,8 @@ class Ui_ventana_principal(object):
         self.label_3 = QLabel(caja)
         self.label_3.setObjectName("label_3")
         self.proyecto_seccion = self._line_edit("proyecto_seccion", caja)
+        self.proyecto_seccion.setReadOnly(False)
+        self.proyecto_seccion.setInputMask("")
         self._add_form_row(grid, 2, self.label_3, self.proyecto_seccion)
 
         self.disenar_columna_nombre = self.proyecto_seccion
@@ -337,8 +350,6 @@ class Ui_ventana_principal(object):
             QSizePolicy.Fixed,
         )
 
-        # El botón está fuera del QScrollArea; se descuenta el ancho real
-        # del scrollbar para alinearlo con los groupBox del panel izquierdo.
         margen_derecho_boton = (
             self.MARGEN_LATERAL_DER
             + self.scrollArea.verticalScrollBar().sizeHint().width()
@@ -960,12 +971,6 @@ class Ui_ventana_principal(object):
 
         ventana_principal.setMenuBar(self.menubar)
 
-        self.statusbar = QStatusBar(ventana_principal)
-        self.statusbar.setObjectName("statusbar")
-        self.lbl_status_listo = QLabel()
-        self.statusbar.addWidget(self.lbl_status_listo, 1)
-        ventana_principal.setStatusBar(self.statusbar)
-
         self.toolBar = QToolBar(ventana_principal)
         self.toolBar.setObjectName("toolBar")
         self.toolBar.setMovable(False)
@@ -984,23 +989,25 @@ class Ui_ventana_principal(object):
         self.menuArchivo.addAction(self.actionGuardar)
         self.menuArchivo.addAction(self.actionGuardar_como)
         self.menuArchivo.addSeparator()
-        self.menuArchivo.addAction(self.actionExportar_PDF)
-        self.menuArchivo.addSeparator()
         self.menuArchivo.addAction(self.actionSalir)
 
         self.menuDefinir.addAction(self.menuMaterial.menuAction())
+        self.menuDefinir.addSeparator()
         self.menuDefinir.addAction(self.actionCapas_de_Fibras)
+        self.menuDefinir.addAction(self.actionParametros_Analisis)
         self.menuMaterial.addAction(self.actionHormig_n_2)
         self.menuMaterial.addAction(self.actionAcero_2)
+        self.menuMaterial.setIcon(self._icono("New folder/ingreso_materiales.png"))
 
         self.menuMostrar.addAction(self.actionDiagrama_de_iteracion)
         self.menuMostrar.addAction(self.actionDiagrama_M_C)
         self.menuMostrar.addAction(self.actionDiagrama_ASCE)
+        self.menuMostrar.addSeparator()
         self.menuMostrar.addAction(self.actionCapas_de_Fibras_2)
 
         self.menuReporte.addAction(self.actionExportar_PDF)
         self.menuAyuda.addAction(self.actionDocumentaci_n)
-
+        
         self.toolBar.addAction(self.actionNuevo)
         self.toolBar.addAction(self.actionAbrir)
         self.toolBar.addAction(self.actionGuardar)
@@ -1171,6 +1178,7 @@ class Ui_ventana_principal(object):
         self.actionSalir.setText(QCoreApplication.translate("ventana_principal", "Salir", None))
         self.actionExportar_PDF.setText(QCoreApplication.translate("ventana_principal", "Exportar PDF", None))
         self.actionCapas_de_Fibras.setText(QCoreApplication.translate("ventana_principal", "Capas de Fibras", None))
+        self.actionParametros_Analisis.setText(QCoreApplication.translate("ventana_principal", "Parámetros de análisis", None))
         self.actionCapas_de_Fibras_2.setText(QCoreApplication.translate("ventana_principal", "Capas de Fibras", None))
         self.actionDiagrama_de_iteracion.setText(QCoreApplication.translate("ventana_principal", "Diagrama de iteración", None))
         self.actionDiagrama_M_C.setText(QCoreApplication.translate("ventana_principal", "Diagrama M-C", None))
@@ -1220,7 +1228,6 @@ class Ui_ventana_principal(object):
 
         self.btn_calcular_columna.setText(QCoreApplication.translate("ventana_principal", "Calcular", None))
         self.btn_calcular_viga.setText(QCoreApplication.translate("ventana_principal", "Calcular", None))
-        self.lbl_status_listo.setText(QCoreApplication.translate("ventana_principal", "Listo", None))
 
     def _traducir_columna(self):
         self.label_24.setText(QCoreApplication.translate("ventana_principal", "Base (b)", None))

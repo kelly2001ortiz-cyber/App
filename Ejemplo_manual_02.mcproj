@@ -1,0 +1,79 @@
+{
+  "seleccion_data": {
+    "tipo_seccion": "Viga",
+    "direccion_analisis": "Dirección X"
+  },
+  "proyecto_data": {
+    "proyecto_nombre": "Ejemplo_02",
+    "proyecto_ingeniero": "Nombre ingeniero",
+    "proyecto_seccion": "C40X40"
+  },
+  "material_hormigon_data": {
+    "nombre_hormigon": "f'c 210",
+    "esfuerzo_fc": "210",
+    "modulo_Ec": "218819.788",
+    "def_max_sin_confinar": "0.002",
+    "def_ultima_sin_confinar": "0.0038",
+    "def_ultima_confinada": "0.03815",
+    "def_ultima_confinada_lim": "0.05"
+  },
+  "material_acero_data": {
+    "nombre_acero": "fy 4200",
+    "esfuerzo_fy": "4200",
+    "modulo_Es": "2000000",
+    "esfuerzo_ultimo_acero": "7457",
+    "def_fluencia_acero": "0.0021",
+    "def_inicio_endurecimiento": "0.0139",
+    "def_ultima_acero": "0.09"
+  },
+  "seccion_columna_data": {
+    "tipo": "Columna",
+    "columna_base": "40",
+    "columna_altura": "50",
+    "columna_varillas_x": "5",
+    "columna_varillas_y": "5",
+    "columna_diametro_borde": "12",
+    "columna_diametro_esquina": "16",
+    "columna_diametro_estribo": "10",
+    "columna_recubrimiento": "4",
+    "columna_ramales_x": "4",
+    "columna_ramales_y": "4",
+    "columna_espaciamiento_estribo": "10",
+    "columna_carga_axial": "3000"
+  },
+  "seccion_viga_data": {
+    "tipo": "Viga",
+    "viga_base": "30",
+    "viga_altura": "40",
+    "viga_recubrimiento": "3",
+    "viga_varillas_inferiores": "3",
+    "viga_diametro_inferior": "14",
+    "viga_varillas_superiores": "3",
+    "viga_diametro_superior": "12",
+    "viga_diametro_estribo": "10",
+    "viga_espaciamiento_estribo": "10"
+  },
+  "capas_fibras_data": {
+    "fibras_x": "10",
+    "fibras_y": "10",
+    "confinado": false
+  },
+  "parametros_analisis_data": {
+    "num_puntos_ed": "50",
+    "num_puntos_di": "50",
+    "num_puntos_mc": "50",
+    "curvatura_max_modo": "auto",
+    "curvatura_max_manual": ""
+  },
+  "asce_data": {
+    "long_viga_asce": "6",
+    "corte_viga_asce": "",
+    "_asce_corte_manual": false,
+    "_asce_corte_habilitado": false,
+    "def_max_asce": "",
+    "def_ultima_asce": "",
+    "def_fluencia_asce": "",
+    "axial_columna_asce": ""
+  },
+  "resultados_analisis_data": null
+}

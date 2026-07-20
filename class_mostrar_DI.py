@@ -1,511 +1,453 @@
-from PySide6.QtCore import Qt, QSignalBlocker, QTimer
-from PySide6.QtWidgets import (
-    QDialog,
-    QLabel,
-    QSizePolicy,
-    QTableWidgetItem,
-    QVBoxLayout,
-)
-
-from ui_mostrar_DI import Ui_mostrar_DI
-from class_mostrar_seccion import class_mostrar_seccion
-from class_mostrar_tabla import VentanaMostrarTabla
-
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
-from matplotlib.figure import Figure
-import matplotlib.ticker as mticker
-
 import numpy as np
+from class_mostrar_tabla import VentanaMostrarTabla
+from grafica_base import VentanaGraficaBase
+from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtWidgets import QMessageBox, QTableWidgetItem
+from ui_mostrar_DI import Ui_mostrar_DI
 
-
-class CustomToolbar(NavigationToolbar2QT):
-    toolitems = [
-        ("Home", "Reset original view", "home", "home"),
-        ("Back", "Back to previous view", "back", "back"),
-        ("Forward", "Forward to next view", "forward", "forward"),
-        ("Pan", "Pan axes with left mouse, zoom with right", "move", "pan"),
-        ("Zoom", "Zoom to rectangle", "zoom_to_rect", "zoom"),
-        ("Save", "Save the figure", "filesave", "save_figure"),
-    ]
-
-
-class VentanaMostrarDI(QDialog):
-    TEXTO_DEFAULT = "Desplaza el mouse sobre la curva para ver coordenadas."
-
-    MARGENES_FIGURA = {
-        "left": 0.10,
-        "right": 0.90,
-        "top": 0.90,
-        "bottom": 0.10,
-    }
-
+class VentanaMostrarDI(VentanaGraficaBase):
     ETIQUETAS = {
         "con_phi": "Diagrama con φ",
         "sin_phi": "Diagrama sin φ",
     }
-
     COLORES = {
         "con_phi": "magenta",
         "sin_phi": "blue",
     }
 
-    def __init__(
-        self,
-        seccion_columna_data: dict,
-        di_matriz=None,
-        di_series=None,
-        parent=None,
-    ):
+    def __init__(self, di_series=None, parent=None):
         super().__init__(parent)
 
         self.ui = Ui_mostrar_DI()
         self.ui.setupUi(self)
-        self.setFixedSize(self.size())
 
-        self.seccion_columna_data = seccion_columna_data or {}
-
-        self._series = {
-            "sin_phi": (
-                np.asarray(di_series["sin_phi"][0], dtype=float),
-                np.asarray(di_series["sin_phi"][1], dtype=float),
-            ),
-            "con_phi": (
-                np.asarray(di_series["con_phi"][0], dtype=float),
-                np.asarray(di_series["con_phi"][1], dtype=float),
-            ),
-        }
-
-        self._cerrando = False
-
-        self.figure = None
-        self.canvas = None
-        self.ax = None
-        self.toolbar = None
-        self.marker = None
-        self.lbl_coordenadas = None
-
-        self._cid_motion = None
-        self._cid_release = None
-        self._cid_draw = None
-
-        self._background = None
-        self._blit_activo = False
-
-        self._hover_key = None
-        self._ultimo_pixel = None
-        self._ultimo_texto_coord = ""
-
-        self.x_hover = np.empty(0, dtype=float)
-        self.y_hover = np.empty(0, dtype=float)
-        self.px_hover = np.empty((0, 2), dtype=float)
-
-        self._visor_seccion = None
-        self._seccion_widget = None
+        self._series = self._normalizar_series(di_series)
+        self._limites_compresion = self._normalizar_limites_compresion(di_series)
+        self._puntos_manuales = np.empty((0, 2), dtype=float)
 
         self._crear_canvas()
-        self._montar_seccion()
         self._configurar_checks()
+        self._preparar_tabla_manual()
         self._conectar_eventos()
         self._actualizar_vista()
 
-        self.canvas.draw_idle()
+    # ------------------------------------------------------------------
+    # Datos
+    # ------------------------------------------------------------------
+    @classmethod
+    def _normalizar_serie(cls, serie):
+        if not isinstance(serie, (tuple, list)) or len(serie) < 2:
+            return np.empty(0), np.empty(0)
 
-    # -------------------------------------------------------------------------
-    # ESTADO ACTUAL
-    # -------------------------------------------------------------------------
-    def _clave_actual(self):
-        return "con_phi" if self.ui.checkBox_conphi.isChecked() else "sin_phi"
+        return cls.normalizar_xy(serie[0], serie[1])
 
-    def _serie_actual(self):
-        return self._series[self._clave_actual()]
+    def _normalizar_series(self, di_series):
+        datos = di_series if isinstance(di_series, dict) else {}
+        return {
+            clave: self._normalizar_serie(datos.get(clave)) for clave in self.ETIQUETAS
+        }
 
-    # -------------------------------------------------------------------------
-    # TABLA
-    # -------------------------------------------------------------------------
+    def _normalizar_limites_compresion(cls, di_series):
+        datos = di_series if isinstance(di_series, dict) else {}
+        limites = datos.get("limites_compresion", {})
+
+        if not isinstance(limites, dict):
+            return {}
+
+        resultado = {}
+
+        for clave in cls.ETIQUETAS:
+            try:
+                valor = float(limites.get(clave))
+            except (TypeError, ValueError):
+                continue
+
+            if np.isfinite(valor):
+                resultado[clave] = valor
+
+        return resultado
+
+    def _series_visibles(self):
+        for clave, checkbox in (
+            ("con_phi", self.ui.checkBox_conphi),
+            ("sin_phi", self.ui.checkBox_sinphi),
+        ):
+            if checkbox.isChecked():
+                momento, carga = self._series[clave]
+                yield clave, momento, carga
+
+    def _limites_visibles(self):
+        for clave, checkbox in (
+            ("con_phi", self.ui.checkBox_conphi),
+            ("sin_phi", self.ui.checkBox_sinphi),
+        ):
+            if checkbox.isChecked() and clave in self._limites_compresion:
+                yield clave, self._limites_compresion[clave]
+
+    @staticmethod
+    def _momento_interseccion_limite(
+        momento,
+        carga,
+        limite,
+    ):
+        """Interpola el momento donde el límite horizontal corta la curva."""
+        if momento.size < 2 or carga.size < 2:
+            return None
+
+        intersecciones = []
+
+        for indice in range(carga.size - 1):
+            m1 = float(momento[indice])
+            m2 = float(momento[indice + 1])
+            p1 = float(carga[indice])
+            p2 = float(carga[indice + 1])
+
+            if not np.all(np.isfinite((m1, m2, p1, p2))):
+                continue
+
+            # El segmento es horizontal y no permite una intersección única.
+            if np.isclose(p1, p2):
+                if np.isclose(p1, limite):
+                    intersecciones.extend((m1, m2))
+                continue
+
+            # El límite debe estar comprendido entre las cargas del segmento.
+            if (limite - p1) * (limite - p2) > 0.0:
+                continue
+
+            proporcion = (limite - p1) / (p2 - p1)
+
+            if 0.0 <= proporcion <= 1.0:
+                m_interseccion = m1 + proporcion * (m2 - m1)
+
+                if np.isfinite(m_interseccion):
+                    intersecciones.append(float(m_interseccion))
+
+        if not intersecciones:
+            return None
+
+        return max(intersecciones)
+
+    # ------------------------------------------------------------------
+    # Resumen de puntos clave
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _indices_traccion_balanceado(
+        momento,
+        carga,
+    ):
+        if momento.size == 0 or carga.size == 0:
+            return None
+
+        return (
+            int(np.nanargmin(carga)),
+            int(np.nanargmax(np.abs(momento))),
+        )
+
+    @staticmethod
+    def _crear_item(texto="", editable=False):
+        item = QTableWidgetItem(str(texto))
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        if not editable:
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+
+        return item
+
     def _actualizar_tabla(self):
         tabla = self.ui.tablePuntosControl
         tabla.setUpdatesEnabled(False)
 
-        m, p = self._serie_actual()
+        try:
+            for fila in range(tabla.rowCount()):
+                for columna in range(tabla.columnCount()):
+                    tabla.setItem(fila, columna, self._crear_item())
 
-        indices = (
-            int(np.nanargmin(p)),
-            int(np.nanargmax(np.abs(m))),
-            int(np.nanargmax(p)),
-        )
+            configuracion = (
+                ("con_phi", 0, 1),
+                ("sin_phi", 2, 3),
+            )
 
-        for fila, idx in enumerate(indices):
-            item_p = QTableWidgetItem(f"{p[idx]:.3f}")
-            item_m = QTableWidgetItem(f"{m[idx]:.3f}")
+            for clave, columna_p, columna_m in configuracion:
+                momento, carga = self._series[clave]
+                indices = self._indices_traccion_balanceado(
+                    momento,
+                    carga,
+                )
 
-            item_p.setTextAlignment(Qt.AlignCenter | Qt.AlignVCenter)
-            item_m.setTextAlignment(Qt.AlignCenter | Qt.AlignVCenter)
+                if indices is not None:
+                    for fila, indice in enumerate(indices):
+                        tabla.setItem(
+                            fila,
+                            columna_p,
+                            self._crear_item(f"{carga[indice]:.2f}"),
+                        )
+                        tabla.setItem(
+                            fila,
+                            columna_m,
+                            self._crear_item(f"{momento[indice]:.2f}"),
+                        )
 
-            item_p.setFlags(Qt.ItemIsEnabled)
-            item_m.setFlags(Qt.ItemIsEnabled)
+                limite = self._limites_compresion.get(clave)
 
-            tabla.setItem(fila, 0, item_p)
-            tabla.setItem(fila, 1, item_m)
+                if limite is not None:
+                    tabla.setItem(
+                        2,
+                        columna_p,
+                        self._crear_item(f"{limite:.2f}"),
+                    )
+                    tabla.setItem(
+                        2,
+                        columna_m,
+                        self._crear_item("0.00"),
+                    )
+        finally:
+            tabla.setUpdatesEnabled(True)
 
-        tabla.setUpdatesEnabled(True)
+    # ------------------------------------------------------------------
+    # Ingreso manual de puntos
+    # ------------------------------------------------------------------
+    def _preparar_tabla_manual(self):
+        tabla = self.ui.tablePuntosManuales
 
-    # -------------------------------------------------------------------------
-    # CANVAS Y GRÁFICA DI
-    # -------------------------------------------------------------------------
-    def _crear_canvas(self):
-        self.figure = Figure()
-        self.figure.subplots_adjust(**self.MARGENES_FIGURA)
+        for fila in range(tabla.rowCount()):
+            self._inicializar_fila_manual(fila)
 
-        self.canvas = FigureCanvas(self.figure)
+    def _inicializar_fila_manual(self, fila):
+        tabla = self.ui.tablePuntosManuales
+        tabla.setVerticalHeaderItem(fila, QTableWidgetItem(str(fila + 1)))
 
-        self.toolbar = CustomToolbar(self.canvas, self)
-        self.toolbar.setMaximumHeight(28)
-        self.toolbar.coordinates = False
+        for columna in range(tabla.columnCount()):
+            if tabla.item(fila, columna) is None:
+                tabla.setItem(fila, columna, self._crear_item(editable=True))
 
-        layout = self._obtener_layout(self.ui.cuadricula_DI)
-        self._limpiar_layout(layout)
+    def _actualizar_numeracion_manual(self):
+        tabla = self.ui.tablePuntosManuales
+        for fila in range(tabla.rowCount()):
+            tabla.setVerticalHeaderItem(fila, QTableWidgetItem(str(fila + 1)))
 
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
+    def agregar_fila_manual(self):
+        tabla = self.ui.tablePuntosManuales
+        fila = tabla.rowCount()
 
-        layout.addWidget(self.toolbar)
-        layout.addWidget(self.canvas)
+        tabla.insertRow(fila)
+        self._inicializar_fila_manual(fila)
+        tabla.setCurrentCell(fila, 0)
+        tabla.editItem(tabla.item(fila, 0))
 
-        self.lbl_coordenadas = QLabel(self.TEXTO_DEFAULT)
-        self.lbl_coordenadas.setObjectName("lbl_coordenadas_di")
-        self.lbl_coordenadas.setStyleSheet("font-size: 14px;")
-        self.lbl_coordenadas.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    def eliminar_fila_manual(self):
+        tabla = self.ui.tablePuntosManuales
+        fila = tabla.currentRow()
 
-        layout.addWidget(self.lbl_coordenadas)
-
-        self.ax = self.figure.add_subplot(111)
-        self._crear_marker()
-
-    def _crear_marker(self):
-        self.marker, = self.ax.plot(
-            [],
-            [],
-            "ro",
-            markersize=5,
-            visible=False,
-            animated=True,
-            zorder=20,
-        )
-
-    def _dibujar_di(self):
-        if self._cerrando:
+        if fila < 0:
+            QMessageBox.information(
+                self,
+                "Ingreso manual de puntos",
+                "Selecciona la fila que deseas eliminar.",
+            )
             return
 
-        self.ax.clear()
-        self.figure.subplots_adjust(**self.MARGENES_FIGURA)
+        if tabla.rowCount() == 1:
+            for columna in range(tabla.columnCount()):
+                tabla.setItem(0, columna, self._crear_item(editable=True))
+        else:
+            tabla.removeRow(fila)
 
-        self._hover_key = None
-        self._ultimo_pixel = None
-        self._background = None
-        self._blit_activo = False
+        self._actualizar_numeracion_manual()
 
-        clave = self._clave_actual()
-        self.x_hover, self.y_hover = self._serie_actual()
+    @staticmethod
+    def _convertir_numero(texto):
+        numero = float(str(texto or "").strip().replace(",", "."))
 
-        self.ax.plot(
-            self.x_hover,
-            self.y_hover,
-            label=self.ETIQUETAS[clave],
-            color=self.COLORES[clave],
-            linewidth=1.7,
+        if not np.isfinite(numero):
+            raise ValueError("El valor debe ser finito.")
+
+        return numero
+
+    def _leer_puntos_manuales(self):
+        tabla = self.ui.tablePuntosManuales
+        puntos = []
+
+        for fila in range(tabla.rowCount()):
+            valores = []
+            for columna in range(tabla.columnCount()):
+                item = tabla.item(fila, columna)
+                valores.append(item.text().strip() if item else "")
+
+            texto_p, texto_m = valores
+
+            if not texto_p and not texto_m:
+                continue
+
+            if not texto_p or not texto_m:
+                raise ValueError(
+                    f"Completa los valores de P y M en la fila {fila + 1}."
+                )
+
+            try:
+                carga = self._convertir_numero(texto_p)
+                momento = self._convertir_numero(texto_m)
+            except ValueError as error:
+                raise ValueError(
+                    f"La fila {fila + 1} contiene un valor no válido."
+                ) from error
+
+            puntos.append((momento, carga))
+
+        return (
+            np.asarray(puntos, dtype=float) if puntos else np.empty((0, 2), dtype=float)
         )
 
+    def anadir_puntos_al_grafico(self):
+        try:
+            puntos = self._leer_puntos_manuales()
+        except ValueError as error:
+            QMessageBox.warning(
+                self,
+                "Ingreso manual de puntos",
+                str(error),
+            )
+            return
+
+        self._puntos_manuales = puntos
+
+        with QSignalBlocker(self.ui.checkBox_puntos_manuales):
+            self.ui.checkBox_puntos_manuales.setChecked(puntos.size > 0)
+
+        self._dibujar_di()
+
+    # ------------------------------------------------------------------
+    # Gráfica
+    # ------------------------------------------------------------------
+    def _crear_canvas(self):
+        self._crear_canvas_grafica(
+            self.ui.layout_cuadricula_DI,
+            "lbl_coordenadas_di",
+        )
+    def _dibujar_di(self):
+        if self._cerrando or self.ax is None:
+            return
+
+        self._reiniciar_grafica()
+
+        for clave, momento, carga in self._series_visibles():
+            if momento.size == 0 or carga.size == 0:
+                continue
+
+            puntos = np.column_stack((momento, carga))
+            self._grupos_reales.append(puntos)
+
+            self.ax.plot(
+                momento,
+                carga,
+                label=self.ETIQUETAS[clave],
+                color=self.COLORES[clave],
+                linewidth=1.0,
+                zorder=6,
+            )
+
+        for clave, limite in self._limites_visibles():
+            momento, carga = self._series[clave]
+            momento_corte = self._momento_interseccion_limite(
+                momento,
+                carga,
+                limite,
+            )
+            if momento_corte is None:
+                continue
+
+            self.ax.plot(
+                [0.0, momento_corte],
+                [limite, limite],
+                color=self.COLORES[clave],
+                linestyle=(0, (5, 4)),
+                linewidth=1.0,
+                alpha=0.75,
+                zorder=6,
+            )
+            self._grupos_reales.append(
+                np.array(
+                    [
+                        [0.0, limite],
+                        [momento_corte, limite],
+                    ],
+                    dtype=float,
+                )
+            )
+
+        if self.ui.checkBox_puntos_manuales.isChecked() and self._puntos_manuales.size:
+            puntos = self._puntos_manuales
+            self.ax.scatter(
+                puntos[:, 0],
+                puntos[:, 1],
+                label="Puntos manuales",
+                color="black",
+                s=20,
+                zorder=6,
+            )
+            self._grupos_reales.append(puntos)
+
         self._formatear_ejes()
-        self._fijar_limites_grafica()
-
-        self.ax.legend(fontsize=9, loc="best", frameon=True)
-
-        self._crear_marker()
-        self.limpiar_marker(redibujar=False)
-
+        self._fijar_limites_grafica(self._grupos_reales)
+        self._crear_leyenda_grafica()
+        self.limpiar_coordenadas()
         self.canvas.draw_idle()
 
     def _formatear_ejes(self):
-        self.ax.axhline(0, color="black", linewidth=1.0, linestyle="-")
-        self.ax.axvline(0, color="black", linewidth=1.0, linestyle="-")
+        self._configurar_ejes_grafica(
+            "Momento, M (Ton-m)",
+            "Carga Axial, P (Ton)",
+        )
 
-        self.ax.set_xlabel("Momento, M (Ton-m)", fontsize=10)
-        self.ax.xaxis.set_label_position("top")
+    def _texto_coordenadas(self, x, y):
+        return f"M = {x:.2f} Ton-m     P = {y:.2f} Ton"
 
-        self.ax.set_ylabel("Carga Axial, P (Ton)", fontsize=10)
-        self.ax.yaxis.set_label_position("right")
-
-        self.ax.grid(True, linestyle="--", alpha=0.8)
-        self.ax.tick_params(axis="both", labelsize=8)
-        self.ax.format_coord = lambda x, y: ""
-
-        x_formatter = mticker.ScalarFormatter(useMathText=True)
-        x_formatter.set_scientific(False)
-
-        y_formatter = mticker.ScalarFormatter(useMathText=True)
-        y_formatter.set_scientific(False)
-
-        self.ax.xaxis.set_major_formatter(x_formatter)
-        self.ax.yaxis.set_major_formatter(y_formatter)
-
-        self.ax.xaxis.get_offset_text().set_fontsize(8)
-        self.ax.yaxis.get_offset_text().set_fontsize(8)
-
-    def _fijar_limites_grafica(self):
-        xmin = min(float(np.nanmin(self.x_hover)), 0.0)
-        xmax = max(float(np.nanmax(self.x_hover)), 0.0)
-
-        ymin = min(float(np.nanmin(self.y_hover)), 0.0)
-        ymax = max(float(np.nanmax(self.y_hover)), 0.0)
-
-        dx = max((xmax - xmin) * 0.04, 1.0)
-        dy = max((ymax - ymin) * 0.06, 1.0)
-
-        self.ax.set_xlim(0.0, xmax + dx)
-        self.ax.set_ylim(ymin - dy, ymax + dy)
-        self.ax.set_autoscale_on(False)
-
-    # -------------------------------------------------------------------------
-    # EVENTOS DI
-    # -------------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Eventos y controles
+    # ------------------------------------------------------------------
     def _conectar_eventos(self):
-        self._cid_motion = self.canvas.mpl_connect(
-            "motion_notify_event",
-            self.on_mouse_move,
-        )
-
-        self._cid_release = self.canvas.mpl_connect(
-            "button_release_event",
-            self.desactivar_pan_zoom,
-        )
-
-        self._cid_draw = self.canvas.mpl_connect(
-            "draw_event",
-            self._on_draw,
-        )
+        self._conectar_eventos_grafica()
 
         self.ui.btn_mostrar_tablaDI.clicked.connect(self.mostrar_tabla)
         self.ui.checkBox_conphi.toggled.connect(self._on_check_changed)
         self.ui.checkBox_sinphi.toggled.connect(self._on_check_changed)
+        self.ui.btn_agregar_punto.clicked.connect(self.agregar_fila_manual)
+        self.ui.btn_eliminar_punto.clicked.connect(self.eliminar_fila_manual)
+        self.ui.btn_anadir_puntos_grafico.clicked.connect(self.anadir_puntos_al_grafico)
+        self.ui.checkBox_puntos_manuales.toggled.connect(self._on_check_changed)
 
-    def _on_draw(self, event=None):
-        if self._cerrando:
-            return
-
-        puntos = np.column_stack((self.x_hover, self.y_hover))
-        self.px_hover = self.ax.transData.transform(puntos)
-
-        try:
-            self._background = self.canvas.copy_from_bbox(self.ax.bbox)
-            self._blit_activo = True
-
-        except Exception:
-            self._background = None
-            self._blit_activo = False
-
-    def _redibujar_marker_blit(self):
-        if (
-            self._cerrando
-            or not self._blit_activo
-            or self._background is None
-        ):
-            self.canvas.draw_idle()
-            return
-
-        try:
-            self.canvas.restore_region(self._background)
-
-            if self.marker.get_visible():
-                self.ax.draw_artist(self.marker)
-
-            self.canvas.blit(self.ax.bbox)
-            self.canvas.flush_events()
-
-        except Exception:
-            self._background = None
-            self._blit_activo = False
-            self.canvas.draw_idle()
-
-    # -------------------------------------------------------------------------
-    # HOVER SOLO DI
-    # -------------------------------------------------------------------------
-    def on_mouse_move(self, event):
-        if self._cerrando:
-            return
-
-        if (
-            getattr(self.toolbar, "mode", "")
-            or event.inaxes != self.ax
-            or event.x is None
-            or event.y is None
-            or event.xdata is None
-            or event.ydata is None
-        ):
-            self._ultimo_pixel = None
-            self.limpiar_marker(redibujar=True)
-            return
-
-        pixel_actual = (int(event.x), int(event.y))
-
-        if self._ultimo_pixel is not None:
-            dx = pixel_actual[0] - self._ultimo_pixel[0]
-            dy = pixel_actual[1] - self._ultimo_pixel[1]
-
-            if dx * dx + dy * dy < 4:
-                return
-
-        self._ultimo_pixel = pixel_actual
-
-        dx = self.px_hover[:, 0] - event.x
-        dy = self.px_hover[:, 1] - event.y
-        d2 = dx * dx + dy * dy
-
-        idx = int(np.argmin(d2))
-
-        if d2[idx] > 12.0 * 12.0:
-            self.limpiar_marker(redibujar=True)
-            return
-
-        if idx == self._hover_key:
-            return
-
-        x = float(self.x_hover[idx])
-        y = float(self.y_hover[idx])
-
-        self._hover_key = idx
-        self.marker.set_data([x], [y])
-        self.marker.set_visible(True)
-
-        texto = f"M = {x:.2f} Ton-m     P = {y:.2f} Ton"
-
-        if texto != self._ultimo_texto_coord:
-            self.lbl_coordenadas.setText(texto)
-            self._ultimo_texto_coord = texto
-
-        self._redibujar_marker_blit()
-
-    def limpiar_marker(self, redibujar=True):
-        if self.marker is None:
-            return
-
-        if not self.marker.get_visible() and self._hover_key is None:
-            return
-
-        self.marker.set_data([], [])
-        self.marker.set_visible(False)
-
-        self._hover_key = None
-        self._ultimo_pixel = None
-
-        if self._ultimo_texto_coord != self.TEXTO_DEFAULT:
-            self.lbl_coordenadas.setText(self.TEXTO_DEFAULT)
-            self._ultimo_texto_coord = self.TEXTO_DEFAULT
-
-        if redibujar:
-            self._redibujar_marker_blit()
-
-    # -------------------------------------------------------------------------
-    # CHECKBOXES
-    # -------------------------------------------------------------------------
     def _configurar_checks(self):
-        with QSignalBlocker(self.ui.checkBox_conphi), QSignalBlocker(
-            self.ui.checkBox_sinphi
-        ):
-            self.ui.checkBox_conphi.setChecked(True)
-            self.ui.checkBox_sinphi.setChecked(False)
+        checks = (
+            self.ui.checkBox_conphi,
+            self.ui.checkBox_sinphi,
+            self.ui.checkBox_puntos_manuales,
+        )
 
-    def _on_check_changed(self, checked):
-        sender = self.sender()
+        bloqueadores = [QSignalBlocker(check) for check in checks]
+        try:
+            for check in checks:
+                check.setChecked(True)
+        finally:
+            del bloqueadores
 
-        if checked:
-            otro = (
-                self.ui.checkBox_sinphi
-                if sender is self.ui.checkBox_conphi
-                else self.ui.checkBox_conphi
-            )
-
-            with QSignalBlocker(otro):
-                otro.setChecked(False)
-
-        elif not self.ui.checkBox_conphi.isChecked() and not self.ui.checkBox_sinphi.isChecked():
-            with QSignalBlocker(sender):
-                sender.setChecked(True)
-
-        self._actualizar_vista()
+    def _on_check_changed(self, _checked):
+        self._dibujar_di()
 
     def _actualizar_vista(self):
         self._actualizar_tabla()
         self._dibujar_di()
 
-    # -------------------------------------------------------------------------
-    # SECCIÓN COMO REFERENCIA VISUAL
-    # -------------------------------------------------------------------------
-    def _montar_seccion(self):
-        layout = self._obtener_layout(self.ui.cuadricula_seccionDI)
-        self._limpiar_layout(layout)
-
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        class UIProxy:
-            pass
-
-        class ComboProxy:
-            def currentText(self):
-                return "Columna"
-
-        ui_proxy = UIProxy()
-        ui_proxy.cuadricula_seccion = self.ui.cuadricula_seccionDI
-        ui_proxy.seccion_analisis = ComboProxy()
-
-        visor = class_mostrar_seccion(
-            ui_proxy,
-            self.seccion_columna_data,
-            {},
-            {
-                "fibras_x": "10",
-                "fibras_y": "10",
-                "confinado": True,
-            },
-            self.seccion_columna_data,
-            config={
-                "seccion": True,
-                "armado": True,
-                "rejilla": False,
-                "ejes": False,
-                "confinado": True,
-                "estribos": False,
-            },
-        )
-
-        visor.mostrar()
-
-        self._visor_seccion = visor
-        self._seccion_widget = getattr(visor, "_fib_widget", None)
-
-        self._seccion_widget.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding,
-        )
-
-        for attr in ("toolbar", "label", "lbl_coordenadas"):
-            widget = getattr(self._seccion_widget, attr, None)
-
-            if widget is not None:
-                widget.setVisible(False)
-
-        canvas = getattr(self._seccion_widget, "canvas", None)
-        cid_motion = getattr(self._seccion_widget, "_cid_motion", None)
-
-        if canvas is not None and cid_motion is not None:
-            canvas.mpl_disconnect(cid_motion)
-            self._seccion_widget._cid_motion = None
-
-    # -------------------------------------------------------------------------
-    # TABLA COMPLETA
-    # -------------------------------------------------------------------------
     def mostrar_tabla(self):
+        if not (
+            self.ui.checkBox_conphi.isChecked() or self.ui.checkBox_sinphi.isChecked()
+        ):
+            QMessageBox.information(
+                self,
+                "Tabla de resultados",
+                "Selecciona al menos una curva para mostrar su tabla.",
+            )
+            return
+
         VentanaMostrarTabla(
             self._series,
             {
@@ -521,88 +463,3 @@ class VentanaMostrarDI(QDialog):
             ancho_minimo=360,
             ancho_columna=120,
         ).exec()
-
-    # -------------------------------------------------------------------------
-    # TOOLBAR
-    # -------------------------------------------------------------------------
-    def desactivar_pan_zoom(self, event=None):
-        if not self._cerrando:
-            QTimer.singleShot(0, self._desactivar_herramienta_toolbar)
-
-    def _desactivar_herramienta_toolbar(self):
-        if self._cerrando:
-            return
-
-        modo = str(getattr(self.toolbar, "mode", "")).lower()
-
-        if "pan" in modo:
-            self.toolbar.pan()
-
-        elif "zoom" in modo:
-            self.toolbar.zoom()
-
-        self._background = None
-        self._blit_activo = False
-        self.canvas.draw_idle()
-
-    # -------------------------------------------------------------------------
-    # LAYOUTS Y LIBERACIÓN
-    # -------------------------------------------------------------------------
-    def _obtener_layout(self, widget):
-        layout = widget.layout()
-
-        if layout is None:
-            layout = QVBoxLayout(widget)
-            widget.setLayout(layout)
-
-        return layout
-
-    def _limpiar_layout(self, layout):
-        while layout.count():
-            item = layout.takeAt(0)
-            widget = item.widget()
-
-            if widget is None:
-                continue
-
-            if hasattr(widget, "liberar_figura"):
-                widget.liberar_figura()
-
-            widget.setParent(None)
-            widget.deleteLater()
-
-    def liberar_figura(self):
-        if self._cerrando:
-            return
-
-        self._cerrando = True
-
-        for cid in (self._cid_motion, self._cid_release, self._cid_draw):
-            if cid is not None and self.canvas is not None:
-                self.canvas.mpl_disconnect(cid)
-
-        self._background = None
-        self._blit_activo = False
-
-        if self._seccion_widget is not None and hasattr(
-            self._seccion_widget,
-            "liberar_figura",
-        ):
-            self._seccion_widget.liberar_figura()
-
-        if self.figure is not None:
-            self.figure.clear()
-
-        self.marker = None
-        self.ax = None
-        self.figure = None
-        self._seccion_widget = None
-        self._visor_seccion = None
-
-    def closeEvent(self, event):
-        self.liberar_figura()
-        super().closeEvent(event)
-
-    def deleteLater(self):
-        self.liberar_figura()
-        super().deleteLater()

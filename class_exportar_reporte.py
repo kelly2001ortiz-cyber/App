@@ -1,6 +1,8 @@
 import os
 import re
+from pathlib import Path
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -18,16 +20,16 @@ from ui_exportar_reporte import Ui_exportar_reporte
 
 MODELOS_COMBO = [
     {
-        "clave": "Hognestad",
-        "texto": "Hognestad",
+        "clave": "Mander confinado",
+        "texto": "Mander confinado",
     },
     {
         "clave": "Mander no confinado",
         "texto": "Mander no confinado",
     },
     {
-        "clave": "Mander confinado",
-        "texto": "Mander confinado",
+        "clave": "Hognestad",
+        "texto": "Hognestad",
     },
 ]
 
@@ -56,19 +58,68 @@ class VentanaExportarReporte(QDialog):
         self.ui = Ui_exportar_reporte()
         self.ui.setupUi(self)
 
+        self.setWindowIcon(self._icono_ventana())
+
         self._crear_aliases_ui()
         self._cargar_datos_iniciales()
         self._conectar_eventos()
 
     # =========================================================================
+    # ICONO DE VENTANA
+    # =========================================================================
+    def _ruta_icono(self):
+        return Path(__file__).resolve().parent / "New folder" / "pdf.png"
+
+    def _icono_ventana(self):
+        return QIcon(str(self._ruta_icono()))
+
+    # =========================================================================
+    # MENSAJES PERSONALIZADOS
+    # =========================================================================
+    def mostrar_advertencia(self, titulo, mensaje):
+        msg = QMessageBox(self)
+        msg.setWindowTitle(titulo)
+        msg.setText(mensaje)
+        msg.setIcon(QMessageBox.Warning)
+        msg.setWindowIcon(self._icono_ventana())
+        msg.setStandardButtons(QMessageBox.Ok)
+        return msg.exec()
+
+    def mostrar_informacion(self, titulo, mensaje):
+        msg = QMessageBox(self)
+        msg.setWindowTitle(titulo)
+        msg.setText(mensaje)
+        msg.setIcon(QMessageBox.Information)
+        msg.setWindowIcon(self._icono_ventana())
+        msg.setStandardButtons(QMessageBox.Ok)
+        return msg.exec()
+
+    def mostrar_error(self, titulo, mensaje):
+        msg = QMessageBox(self)
+        msg.setWindowTitle(titulo)
+        msg.setText(mensaje)
+        msg.setIcon(QMessageBox.Critical)
+        msg.setWindowIcon(self._icono_ventana())
+        msg.setStandardButtons(QMessageBox.Ok)
+        return msg.exec()
+
+    def preguntar_reemplazo(self, titulo, mensaje):
+        msg = QMessageBox(self)
+        msg.setWindowTitle(titulo)
+        msg.setText(mensaje)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowIcon(self._icono_ventana())
+        msg.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        msg.setDefaultButton(QMessageBox.StandardButton.No)
+
+        return msg.exec() == QMessageBox.StandardButton.Yes
+
+    # =========================================================================
     # ALIASES DE UI
     # =========================================================================
     def _crear_aliases_ui(self):
-        """Mantiene la clase con los mismos nombres que tenía antes.
-
-        Así el resto de la lógica puede seguir usando self.combo_modelo,
-        self.txt_nombre, self.btn_exportar, etc.
-        """
         self.lbl_titulo = self.ui.lbl_titulo
         self.lbl_descripcion = self.ui.lbl_descripcion
 
@@ -230,8 +281,7 @@ class VentanaExportarReporte(QDialog):
     # =========================================================================
     def _validar_antes_de_exportar(self):
         if not getattr(self.main_window, "mc_series", None):
-            QMessageBox.warning(
-                self,
+            self.mostrar_advertencia(
                 "Sin resultados",
                 "Primero debe calcular el diagrama momento-curvatura.",
             )
@@ -242,8 +292,7 @@ class VentanaExportarReporte(QDialog):
         modelo_hormigon = self.combo_modelo.currentData()
 
         if not nombre:
-            QMessageBox.warning(
-                self,
+            self.mostrar_advertencia(
                 "Nombre requerido",
                 "Debe ingresar el nombre del archivo.",
             )
@@ -251,8 +300,7 @@ class VentanaExportarReporte(QDialog):
             return False
 
         if not carpeta:
-            QMessageBox.warning(
-                self,
+            self.mostrar_advertencia(
                 "Ubicación requerida",
                 "Debe seleccionar una ubicación para guardar el reporte.",
             )
@@ -260,8 +308,7 @@ class VentanaExportarReporte(QDialog):
             return False
 
         if not modelo_hormigon:
-            QMessageBox.warning(
-                self,
+            self.mostrar_advertencia(
                 "Modelo requerido",
                 "Debe seleccionar el modelo de hormigón para el reporte.",
             )
@@ -272,8 +319,7 @@ class VentanaExportarReporte(QDialog):
         mc_parametros = getattr(self.main_window, "mc_parametros", {}) or {}
 
         if modelo_hormigon not in mc_series:
-            QMessageBox.warning(
-                self,
+            self.mostrar_advertencia(
                 "Modelo no calculado",
                 f"El modelo '{modelo_hormigon}' no existe en los resultados M-C.\n"
                 "Vuelve a calcular antes de exportar.",
@@ -281,8 +327,7 @@ class VentanaExportarReporte(QDialog):
             return False
 
         if modelo_hormigon not in mc_parametros:
-            QMessageBox.warning(
-                self,
+            self.mostrar_advertencia(
                 "Parámetros incompletos",
                 f"No existen puntos característicos para el modelo '{modelo_hormigon}'.\n"
                 "Vuelve a calcular antes de exportar.",
@@ -295,16 +340,11 @@ class VentanaExportarReporte(QDialog):
         if not os.path.exists(ruta_pdf):
             return True
 
-        respuesta = QMessageBox.question(
-            self,
+        return self.preguntar_reemplazo(
             "Reemplazar archivo",
             "Ya existe un archivo con ese nombre.\n\n"
             "¿Desea reemplazarlo?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
         )
-
-        return respuesta == QMessageBox.StandardButton.Yes
 
     # =========================================================================
     # EXPORTAR
@@ -331,8 +371,7 @@ class VentanaExportarReporte(QDialog):
                 archivo_salida=ruta_pdf,
             )
 
-            QMessageBox.information(
-                self,
+            self.mostrar_informacion(
                 "Reporte exportado",
                 f"El reporte se exportó correctamente en:\n{ruta_pdf}",
             )
@@ -340,8 +379,7 @@ class VentanaExportarReporte(QDialog):
             self.accept()
 
         except Exception as e:
-            QMessageBox.critical(
-                self,
+            self.mostrar_error(
                 "Error al exportar",
                 f"No se pudo generar el reporte.\n\n{e}",
             )

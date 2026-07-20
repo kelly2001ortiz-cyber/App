@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -19,10 +20,11 @@ from PySide6.QtWidgets import (
 from ui_definir_asce import Ui_definir_asce
 from validation_utils2 import (
     ErrorFloatingLabel,
-    validar_en_tiempo_real,
-    mostrar_mensaje_error_flotante,
+    aplicar_estado_campo,
     corregir_y_normalizar,
-    )
+    mostrar_mensaje_error_flotante,
+    parsear_numero,
+)
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
@@ -69,9 +71,9 @@ class VentanaMostrarParametrosASCE(QDialog):
         self.setWindowTitle("Parámetros Característicos")
 
         self.layout_principal = QVBoxLayout(self)
-        self.layout_principal.setContentsMargins(10, 10, 10, 10)
-        self.layout_principal.setSpacing(8)
-
+        self.layout_principal.setContentsMargins(14, 14, 14, 14)
+        self.layout_principal.setSpacing(10)
+        
         self.tabla = QTableWidget(len(self.FILAS), 2)
         self.tabla.setHorizontalHeaderLabels(["Parámetro", "ASCE"])
 
@@ -144,7 +146,7 @@ class VentanaMostrarParametrosASCE(QDialog):
             return "-"
 
         try:
-            return f"{float(valor):.6g}"
+            return f"{float(valor):.3f}"
         except Exception:
             return str(valor)
 
@@ -176,7 +178,7 @@ class VentanaMostrarParametrosASCE(QDialog):
 
 
 class VentanaDefinirASCE(QDialog):
-    TEXTO_DEFAULT = "Desplaza el mouse sobre la curva para ver coordenadas."
+    TEXTO_DEFAULT = " "
 
     MARGENES_FIGURA = {
         "left": 0.10,
@@ -218,6 +220,15 @@ class VentanaDefinirASCE(QDialog):
         "ductilidad_asce",
     )
 
+    _NOMBRES_CAMPOS = {
+        "def_max_asce": "deformación máxima",
+        "def_ultima_asce": "deformación última",
+        "def_fluencia_asce": "deformación de fluencia",
+        "axial_columna_asce": "carga axial",
+        "long_viga_asce": "longitud",
+        "corte_viga_asce": "cortante",
+    }
+
     def __init__(
         self,
         seccion_actual: str,
@@ -250,33 +261,39 @@ class VentanaDefinirASCE(QDialog):
 
         self.series_asce = None
 
+        # ------------------------------------------------------------------
+        # ESTADO INTERNO DE GRÁFICA
+        # ------------------------------------------------------------------
         self.figure = None
         self.canvas = None
         self.toolbar = None
         self.ax_asce = None
-        self.marker_asce = None
+        self.label = None
         self.lbl_coordenadas_asce = None
 
         self._cid_motion = None
         self._cid_release = None
         self._cid_draw = None
+        self._cid_leave_axes = None
+        self._cid_leave_figure = None
+        self._groupos = []
 
-        self._background = None
-        self._blit_activo = False
-
-        self._hover_key = None
-        self._ultimo_pixel = None
-        self._ultimo_texto_coord = ""
+        self.highlight_ms = 7.5
+        self.pix_tol = 10.0
+        self.highlight_artist = None
 
         self.x_hover = np.empty(0, dtype=float)
         self.y_hover = np.empty(0, dtype=float)
-        self.px_hover = np.empty((0, 2), dtype=float)
+        self._curva_asce = np.empty((0, 2), dtype=float)
+        self._curva_asce_px = np.empty((0, 2), dtype=float)
 
         self.campos_a_validar = [
             getattr(self.ui, nombre)
             for nombre in self._CAMPOS_EDITABLES
             if hasattr(self.ui, nombre)
         ]
+        self.campos_invalidos = {campo: False for campo in self.campos_a_validar}
+        self.mensajes_validacion = {}
 
         self._map_le_to_key = {
             getattr(self.ui, nombre): nombre
@@ -343,6 +360,16 @@ class VentanaDefinirASCE(QDialog):
             self._on_draw,
         )
 
+        self._cid_leave_axes = self.canvas.mpl_connect(
+            "axes_leave_event",
+            self.limpiar_coordenadas,
+        )
+
+        self._cid_leave_figure = self.canvas.mpl_connect(
+            "figure_leave_event",
+            self.limpiar_coordenadas,
+        )
+
         self.ui.btn_calcular_rotacion.clicked.connect(
             self._calc_y_plot_rotacion
         )
@@ -398,26 +425,19 @@ class VentanaDefinirASCE(QDialog):
         layout.addWidget(self.toolbar)
         layout.addWidget(self.canvas)
 
-        self.lbl_coordenadas_asce = QLabel(self.TEXTO_DEFAULT)
-        self.lbl_coordenadas_asce.setObjectName("lbl_coordenadas_asce")
-        self.lbl_coordenadas_asce.setStyleSheet("font-size: 14px;")
-        self.lbl_coordenadas_asce.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.label = QLabel(" ", self)
+        self.label.setObjectName("lbl_coordenadas_asce")
+        self.label.setFixedHeight(24)
+        self.label.setStyleSheet("font-size: 14px;")
+        self.label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
 
-        layout.addWidget(self.lbl_coordenadas_asce)
+        self.lbl_coordenadas_asce = self.label
+        layout.addWidget(self.label)
 
         self.ax_asce = self.figure.add_subplot(111)
-        self._crear_marker()
-
-    def _crear_marker(self):
-        self.marker_asce, = self.ax_asce.plot(
-            [],
-            [],
-            "ro",
-            markersize=5,
-            visible=False,
-            animated=True,
-            zorder=20,
-        )
 
     def _setup_axes(
         self,
@@ -426,6 +446,7 @@ class VentanaDefinirASCE(QDialog):
         titulo=None,
     ):
         self.ax_asce.clear()
+        self.highlight_artist = None
         self.figure.subplots_adjust(**self.MARGENES_FIGURA)
 
         self.ax_asce.axhline(0, color="black", linewidth=1.0, linestyle="-")
@@ -461,10 +482,8 @@ class VentanaDefinirASCE(QDialog):
         self.ax_asce.xaxis.set_major_locator(mticker.MaxNLocator(nbins=6))
         self.ax_asce.yaxis.set_major_locator(mticker.MaxNLocator(nbins=6))
 
-        self._crear_marker()
-
     def _dibujar_asce(self, x, y, etiqueta_x, titulo, color):
-        if self._cerrando:
+        if self._cerrando or self.ax_asce is None:
             return
 
         x = np.asarray(x, dtype=float)
@@ -479,24 +498,28 @@ class VentanaDefinirASCE(QDialog):
         self.x_hover = x
         self.y_hover = y
 
+        if len(self.x_hover):
+            self._curva_asce = np.column_stack((self.x_hover, self.y_hover))
+        else:
+            self._curva_asce = np.empty((0, 2), dtype=float)
+
         self._setup_axes(etiqueta_x, "Momento, M (Ton-m)", titulo)
 
-        self.ax_asce.plot(
-            self.x_hover,
-            self.y_hover,
-            linewidth=1.8,
-            color=color,
-            label=titulo,
-        )
+        if len(self.x_hover):
+            self.ax_asce.plot(
+                self.x_hover,
+                self.y_hover,
+                linewidth=1.8,
+                color=color,
+                label=titulo,
+            )
 
         self._fijar_limites_grafica()
 
         if len(self.x_hover):
             self.ax_asce.legend(fontsize=9, loc="best", frameon=True)
 
-        self.limpiar_marker(redibujar=False)
-        self._set_status(self.TEXTO_DEFAULT)
-
+        self.limpiar_coordenadas()
         self.canvas.draw_idle()
 
     def _fijar_limites_grafica(self):
@@ -529,154 +552,173 @@ class VentanaDefinirASCE(QDialog):
         self.canvas.draw_idle()
 
     def _reset_hover(self):
-        self._hover_key = None
-        self._ultimo_pixel = None
-        self._background = None
-        self._blit_activo = False
+        self._groupos = []
+        self.highlight_artist = None
 
         self.x_hover = np.empty(0, dtype=float)
         self.y_hover = np.empty(0, dtype=float)
-        self.px_hover = np.empty((0, 2), dtype=float)
+        self._curva_asce = np.empty((0, 2), dtype=float)
+        self._curva_asce_px = np.empty((0, 2), dtype=float)
 
     # -------------------------------------------------------------------------
     # HOVER Y COORDENADAS
     # -------------------------------------------------------------------------
     def _on_draw(self, event=None):
-        if self._cerrando:
+        if self._cerrando or self.ax_asce is None:
             return
 
-        if len(self.x_hover):
-            puntos = np.column_stack((self.x_hover, self.y_hover))
-            self.px_hover = self.ax_asce.transData.transform(puntos)
-        else:
-            self.px_hover = np.empty((0, 2), dtype=float)
+        trans = self.ax_asce.transData.transform
 
-        try:
-            self._background = self.canvas.copy_from_bbox(self.ax_asce.bbox)
-            self._blit_activo = True
+        self._groupos = []
 
-        except Exception:
-            self._background = None
-            self._blit_activo = False
+        group_names = [
+            ("_curva_asce", "_curva_asce_px"),
+        ]
 
-    def _redibujar_marker_blit(self):
-        if (
-            self._cerrando
-            or not self._blit_activo
-            or self._background is None
-        ):
-            self.canvas.draw_idle()
-            return
+        for real_name, px_name in group_names:
+            real_pts = getattr(self, real_name, None)
 
-        try:
-            self.canvas.restore_region(self._background)
+            if real_pts is None:
+                px_pts = np.empty((0, 2))
+                setattr(self, px_name, px_pts)
+                continue
 
-            if self.marker_asce.get_visible():
-                self.ax_asce.draw_artist(self.marker_asce)
+            if real_pts.size:
+                px_pts = trans(real_pts)
+                self._groupos.append((px_pts, real_pts))
+            else:
+                px_pts = np.empty((0, 2))
 
-            self.canvas.blit(self.ax_asce.bbox)
-            self.canvas.flush_events()
-
-        except Exception:
-            self._background = None
-            self._blit_activo = False
-            self.canvas.draw_idle()
+            setattr(self, px_name, px_pts)
 
     def on_mouse_move(self, event):
+        if self._cerrando or self.ax_asce is None:
+            return
+
+        if not (event.inaxes and event.x is not None and event.y is not None):
+            self.label.setText(" ")
+            self.remove_highlight()
+            return
+
+        def nearest(px_pts):
+            if len(px_pts) == 0:
+                return None
+
+            d = np.hypot(px_pts[:, 0] - event.x, px_pts[:, 1] - event.y)
+            i = d.argmin()
+
+            return i, d[i]
+
+        best_p = None
+        best_d = None
+
+        for px_pts, real_pts in self._groupos:
+            result = nearest(px_pts)
+
+            if result is None:
+                continue
+
+            i, d = result
+
+            if i is not None and d <= self.pix_tol:
+                if best_d is None or d < best_d:
+                    best_d = d
+                    best_p = tuple(real_pts[i])
+
+        if best_p is not None:
+            self.add_highlight(best_p)
+            self.label.setText(self._texto_coordenadas(best_p[0], best_p[1]))
+
+        else:
+            self.remove_highlight()
+
+            if event.xdata is not None and event.ydata is not None:
+                self.label.setText(
+                    self._texto_coordenadas(event.xdata, event.ydata)
+                )
+            else:
+                self.label.setText(" ")
+
+    def limpiar_coordenadas(self, event=None):
         if self._cerrando:
             return
 
-        if (
-            getattr(self.toolbar, "mode", "")
-            or event.inaxes != self.ax_asce
-            or event.x is None
-            or event.y is None
-            or event.xdata is None
-            or event.ydata is None
-            or len(self.px_hover) == 0
-        ):
-            self._ultimo_pixel = None
-            self.limpiar_marker(redibujar=True)
-            return
+        if self.label is not None:
+            self.label.setText(" ")
 
-        pixel_actual = (int(event.x), int(event.y))
-
-        if self._ultimo_pixel is not None:
-            dx = pixel_actual[0] - self._ultimo_pixel[0]
-            dy = pixel_actual[1] - self._ultimo_pixel[1]
-
-            if dx * dx + dy * dy < 4:
-                return
-
-        self._ultimo_pixel = pixel_actual
-
-        dx = self.px_hover[:, 0] - event.x
-        dy = self.px_hover[:, 1] - event.y
-        d2 = dx * dx + dy * dy
-
-        idx = int(np.argmin(d2))
-
-        if d2[idx] > 12.0 * 12.0:
-            self.limpiar_marker(redibujar=True)
-            return
-
-        if idx == self._hover_key:
-            return
-
-        x = float(self.x_hover[idx])
-        y = float(self.y_hover[idx])
-
-        self._hover_key = idx
-        self.marker_asce.set_data([x], [y])
-        self.marker_asce.set_visible(True)
-
-        texto = self._texto_coordenadas(x, y)
-
-        if texto != self._ultimo_texto_coord:
-            self.lbl_coordenadas_asce.setText(texto)
-            self._ultimo_texto_coord = texto
-
-        self._redibujar_marker_blit()
+        self.remove_highlight()
 
     def limpiar_marker(self, redibujar=True):
-        if self.marker_asce is None:
+        self.limpiar_coordenadas()
+
+    # -------------------------------------------------------------------------
+    # RESALTADO
+    # -------------------------------------------------------------------------
+    def add_highlight(self, p):
+        if self._cerrando or self.ax_asce is None:
             return
 
-        if not self.marker_asce.get_visible() and self._hover_key is None:
+        if self.highlight_artist is None:
+            artist, = self.ax_asce.plot(
+                p[0],
+                p[1],
+                marker="o",
+                ms=self.highlight_ms,
+                mfc="red",
+                mec="red",
+                mew=0.5,
+                alpha=0.8,
+                zorder=21,
+            )
+            self.highlight_artist = artist
+
+        else:
+            self.highlight_artist.set_data([p[0]], [p[1]])
+            self.highlight_artist.set_visible(True)
+
+        self.canvas.draw_idle()
+
+    def remove_highlight(self):
+        if self._cerrando or self.ax_asce is None:
             return
 
-        self.marker_asce.set_data([], [])
-        self.marker_asce.set_visible(False)
-
-        self._hover_key = None
-        self._ultimo_pixel = None
-
-        if self._ultimo_texto_coord != self.TEXTO_DEFAULT:
-            self.lbl_coordenadas_asce.setText(self.TEXTO_DEFAULT)
-            self._ultimo_texto_coord = self.TEXTO_DEFAULT
-
-        if redibujar:
-            self._redibujar_marker_blit()
+        if self.highlight_artist is not None and self.highlight_artist.get_visible():
+            self.highlight_artist.set_visible(False)
+            self.canvas.draw_idle()
 
     def _texto_coordenadas(self, x, y):
         if self._grafica_actual == "rotacion":
-            return f"θ = {x:.5f} rad     M = {y:.2f} Ton-m"
+            return f"θ = {float(x):.5f} rad     M = {float(y):.2f} Ton-m"
 
         if self._grafica_actual == "curvatura":
-            return f"Φ = {x:.5f} 1/m     M = {y:.2f} Ton-m"
+            return f"Φ = {float(x):.5f} 1/m     M = {float(y):.2f} Ton-m"
 
-        return f"Φ = {x:.5f}     M = {y:.2f} Ton-m"
+        return f"Φ = {float(x):.5f}     M = {float(y):.2f} Ton-m"
 
     def _set_status(self, texto):
-        self.lbl_coordenadas_asce.setText(texto)
-        self._ultimo_texto_coord = texto
+        if self.label is not None:
+            self.label.setText(texto)
 
     # -------------------------------------------------------------------------
     # EDICIÓN Y VALIDACIÓN
     # -------------------------------------------------------------------------
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.FocusIn:
-            self.error_label.hide()
+        if obj in self.campos_a_validar:
+            if event.type() == QEvent.FocusIn:
+                self.error_label.hide()
+
+            elif event.type() == QEvent.Enter:
+                if self.campos_invalidos.get(obj, False):
+                    self._mostrar_error(
+                        obj,
+                        self.mensajes_validacion.get(
+                            obj,
+                            "Formato incorrecto",
+                        ),
+                    )
+
+            elif event.type() == QEvent.Leave:
+                self.error_label.hide()
 
         return super().eventFilter(obj, event)
 
@@ -687,15 +729,16 @@ class VentanaDefinirASCE(QDialog):
         key = self._map_le_to_key.get(line_edit)
 
         if key == "corte_viga_asce" and not self._corte_asce_habilitado:
-            return
-
-        if key and line_edit.text().strip() == self._snapshot_ui.get(key, ""):
+            self._limpiar_error_campo(line_edit)
             return
 
         if key == "corte_viga_asce":
             self._set_corte_manual_desde_ui()
 
-        validar_en_tiempo_real(line_edit, {}, self.error_label)
+        self._validar_campo_asce(line_edit)
+
+        if key and line_edit.text().strip() == self._snapshot_ui.get(key, ""):
+            return
 
         self.cambios_pendientes = True
         self._actualizar_asce_data()
@@ -708,17 +751,18 @@ class VentanaDefinirASCE(QDialog):
         if self._hidratando:
             return
 
-        corregir_y_normalizar(line_edit)
-        validar_en_tiempo_real(line_edit, {}, self.error_label)
-
         key = self._map_le_to_key.get(line_edit)
 
         if key == "corte_viga_asce" and not self._corte_asce_habilitado:
+            self._limpiar_error_campo(line_edit)
             return
+
+        corregir_y_normalizar(line_edit)
 
         if key == "corte_viga_asce":
             self._set_corte_manual_desde_ui()
 
+        self._validar_campo_asce(line_edit)
         self._actualizar_asce_data()
         self.cambios_pendientes = True
         self._post_edicion_lineedit()
@@ -735,41 +779,90 @@ class VentanaDefinirASCE(QDialog):
         self._limpiar_cuadricula(etiqueta_x)
         self._borrar_persistencia_grafica()
 
-    def validar_campos(self):
-        try:
-            longitud = float(self.ui.long_viga_asce.text().strip())
-
-            if longitud <= 0:
-                self._mostrar_error(
-                    self.ui.long_viga_asce,
-                    "La longitud debe ser mayor que cero.",
-                )
-                return False
-
-        except Exception:
-            self._mostrar_error(
-                self.ui.long_viga_asce,
-                "Ingresa una longitud válida.",
-            )
+    def _campo_activo_para_validar(self, line_edit):
+        if line_edit is None:
             return False
 
-        if self._corte_usuario_activo():
-            try:
-                corte = float(self.ui.corte_viga_asce.text().strip())
+        if not line_edit.isEnabled() or not line_edit.isVisible():
+            return False
 
-                if corte <= 0:
-                    self._mostrar_error(
-                        self.ui.corte_viga_asce,
-                        "El cortante debe ser mayor que cero.",
-                    )
-                    return False
+        key = self._map_le_to_key.get(line_edit)
 
-            except Exception:
-                self._mostrar_error(
-                    self.ui.corte_viga_asce,
-                    "Ingresa un cortante válido en kg.",
-                )
-                return False
+        if key == "axial_columna_asce" and self._tipo_calculo() != "Columna":
+            return False
+
+        if key == "corte_viga_asce":
+            return self._corte_asce_habilitado
+
+        return True
+
+    def _limpiar_error_campo(self, line_edit):
+        aplicar_estado_campo(line_edit, False)
+        self.campos_invalidos[line_edit] = False
+        self.mensajes_validacion.pop(line_edit, None)
+
+        if (
+            self.error_label.isVisible()
+            and getattr(self.error_label, "campo_actual", None) == line_edit
+        ):
+            self.error_label.hide()
+            self.error_label.campo_actual = None
+
+    def _mensaje_campo_asce(self, line_edit, texto, valor):
+        key = self._map_le_to_key.get(line_edit, "")
+        nombre = self._NOMBRES_CAMPOS.get(key, "campo")
+
+        if not texto:
+            return "El campo no puede estar vacío."
+
+        if valor is None:
+            return f"El valor de {nombre} debe ser numérico."
+
+        if valor <= 0:
+            return f"El valor de {nombre} no puede ser cero ni menor que cero."
+
+        return "Formato incorrecto"
+
+    def _validar_campo_asce(self, line_edit, mostrar_tooltip=False):
+        if not self._campo_activo_para_validar(line_edit):
+            self._limpiar_error_campo(line_edit)
+            return True
+
+        texto = line_edit.text().strip()
+        valor = parsear_numero(texto)
+        valido = bool(texto) and valor is not None and valor > 0
+
+        if valido:
+            self._limpiar_error_campo(line_edit)
+            return True
+
+        mensaje = self._mensaje_campo_asce(line_edit, texto, valor)
+        self.campos_invalidos[line_edit] = True
+        self.mensajes_validacion[line_edit] = mensaje
+        aplicar_estado_campo(line_edit, True)
+
+        if mostrar_tooltip:
+            self._mostrar_error(line_edit, mensaje)
+
+        return False
+
+    def validar_campos(self):
+        primer_error = None
+
+        for campo in self.campos_a_validar:
+            if not self._validar_campo_asce(campo):
+                primer_error = primer_error or campo
+
+        if primer_error is not None:
+            self._mostrar_error(
+                primer_error,
+                self.mensajes_validacion.get(
+                    primer_error,
+                    "Formato incorrecto",
+                ),
+            )
+            primer_error.setFocus()
+            return False
 
         return True
 
@@ -1136,7 +1229,7 @@ class VentanaDefinirASCE(QDialog):
         self.ui.corte_viga_asce.setEnabled(bool(habilitar))
         self.ui.corte_viga_asce.setReadOnly(not bool(habilitar))
 
-    def _set_corte_texto_programatico(self, valor, fmt=".5f"):
+    def _set_corte_texto_programatico(self, valor, fmt=".3f"):
         line_edit = self._lineedit_corte()
         bloqueador = QSignalBlocker(line_edit)
 
@@ -1292,8 +1385,6 @@ class VentanaDefinirASCE(QDialog):
         elif "zoom" in modo:
             self.toolbar.zoom()
 
-        self._background = None
-        self._blit_activo = False
         self.canvas.draw_idle()
 
     # -------------------------------------------------------------------------
@@ -1305,17 +1396,22 @@ class VentanaDefinirASCE(QDialog):
 
         self._cerrando = True
 
-        for cid in (self._cid_motion, self._cid_release, self._cid_draw):
+        for cid in (
+            self._cid_motion,
+            self._cid_release,
+            self._cid_draw,
+            self._cid_leave_axes,
+            self._cid_leave_figure,
+        ):
             if cid is not None and self.canvas is not None:
                 self.canvas.mpl_disconnect(cid)
 
-        self._background = None
-        self._blit_activo = False
+        self._groupos = []
 
         if self.figure is not None:
             self.figure.clear()
 
-        self.marker_asce = None
+        self.highlight_artist = None
         self.ax_asce = None
         self.figure = None
 

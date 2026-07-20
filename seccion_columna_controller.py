@@ -1,137 +1,22 @@
+from pathlib import Path
+
 from PySide6.QtCore import QObject, QEvent, Qt
-from PySide6.QtWidgets import QComboBox, QLabel, QMessageBox
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QComboBox, QMessageBox
 
 import math
-import re
 
+from validation_utils2 import (
+    ErrorFloatingLabel,
+    aplicar_estado_campo,
+    corregir_y_normalizar,
+    mostrar_mensaje_error_flotante,
+    parsear_numero,
+    mostrar_numero,
+)
 
-BORDE_ERROR = """
-border: 1.8px solid #D93025;
-border-radius: 4px;
-padding: 2px 6px;
-"""
 
 SEPARACION_MINIMA_LIBRE_CM = 2.50
-
-
-# =============================================================================
-# UTILIDADES DE VALIDACIÓN
-# =============================================================================
-def parsear_numero(texto):
-    if texto is None:
-        return None
-
-    t = str(texto).strip()
-
-    if not t:
-        return None
-
-    t = re.sub(r"[ '\u00A0]", "", t)
-
-    if "," in t and "." in t:
-        if t.rfind(",") > t.rfind("."):
-            t = t.replace(".", "")
-            t = t.replace(",", ".")
-        else:
-            t = t.replace(",", "")
-
-    elif "," in t:
-        partes = t.rsplit(",", 1)
-
-        if len(partes) > 1:
-            t = partes[0].replace(",", "") + "." + partes[1]
-        else:
-            t = t.replace(",", ".")
-
-    elif t.count(".") > 1:
-        partes = t.rsplit(".", 1)
-        t = partes[0].replace(".", "") + "." + partes[1]
-
-    try:
-        return float(t)
-    except Exception:
-        return None
-
-
-def mostrar_numero(numero):
-    try:
-        numero = float(numero)
-    except Exception:
-        return ""
-
-    texto = f"{numero:.4f}"
-    texto = texto.rstrip("0").rstrip(".")
-
-    if texto == "-0":
-        texto = "0"
-
-    return texto
-
-
-def corregir_y_normalizar(line_edit):
-    texto_original = line_edit.text()
-    valor = parsear_numero(texto_original)
-
-    if valor is None:
-        return
-
-    nombre = line_edit.objectName()
-
-    if (
-        nombre in (
-            "columna_ramales_x",
-            "columna_ramales_y",
-            "columna_varillas_x",
-            "columna_varillas_y",
-        )
-        and valor < 2
-    ):
-        line_edit.setText("2")
-        return
-
-    texto_formateado = mostrar_numero(valor)
-
-    if texto_original != texto_formateado:
-        line_edit.setText(texto_formateado)
-
-
-class ErrorFloatingLabel(QLabel):
-    def __init__(self, parent=None, color="#FF3333", text="Formato incorrecto"):
-        super().__init__(parent)
-
-        self.setWindowFlags(Qt.ToolTip)
-
-        self.setStyleSheet(f"""
-            background: {color};
-            color: white;
-            border-radius: 2px;
-            padding: 1.5px 6px;
-            font-size: 12px;
-            border: none;
-        """)
-
-        self.setText(text)
-        self.hide()
-        self.campo_actual = None
-
-
-def mostrar_mensaje_error_flotante(campo, error_label, offset_x=10):
-    geo = campo.geometry()
-    parent_global = campo.parent().mapToGlobal(geo.topRight())
-
-    error_label.adjustSize()
-
-    y_campo = parent_global.y() + geo.height() // 2
-    y_label = error_label.height() // 2
-
-    error_label.move(
-        parent_global.x() + offset_x,
-        y_campo - y_label,
-    )
-
-    error_label.show()
-    error_label.raise_()
-    error_label.campo_actual = campo
 
 
 # =============================================================================
@@ -159,7 +44,7 @@ class SeccionColumnaController(QObject):
             self.ui.columna_carga_axial,
         ]
 
-        self.campos_tecnicos = {
+        self.campos_adicionales = {
             self.ui.columna_base,
             self.ui.columna_altura,
             self.ui.columna_varillas_x,
@@ -180,12 +65,12 @@ class SeccionColumnaController(QObject):
             campo: False for campo in self.campos_a_validar
         }
 
-        self.errores_tecnicos = {
+        self.errores_adicionales = {
             campo: False for campo in self.campos_a_validar
         }
 
         self.mensajes_basicos = {}
-        self.mensajes_tecnicos = {}
+        self.mensajes_adicionales = {}
         self.editor_a_campo = {}
 
         self.error_label = ErrorFloatingLabel(self.ui.pg_columna)
@@ -257,42 +142,34 @@ class SeccionColumnaController(QObject):
         if self.errores_basicos.get(campo, False):
             return self.mensajes_basicos.get(campo, "Formato incorrecto")
 
-        if self.errores_tecnicos.get(campo, False):
-            return self.mensajes_tecnicos.get(campo, "Dato inválido")
+        if self.errores_adicionales.get(campo, False):
+            return self.mensajes_adicionales.get(campo, "Dato inválido")
 
         return "Formato incorrecto"
 
     def _actualizar_estado_visual_campo(self, campo):
         invalido = (
             self.errores_basicos.get(campo, False)
-            or self.errores_tecnicos.get(campo, False)
+            or self.errores_adicionales.get(campo, False)
         )
 
         self.campos_invalidos[campo] = invalido
-
-        editor = self._editor_para_campo(campo)
+        aplicar_estado_campo(campo, invalido)
 
         if invalido:
-            campo.setStyleSheet(BORDE_ERROR)
-
-            if editor is not campo:
-                editor.setStyleSheet(BORDE_ERROR)
-
+            campo.setProperty("_validation_error_message", self._mensaje_campo(campo))
             return
 
-        campo.setStyleSheet("")
-
-        if editor is not campo:
-            editor.setStyleSheet("")
-
+        campo.setProperty("_validation_error_message", "")
         self.mensajes_basicos.pop(campo, None)
-        self.mensajes_tecnicos.pop(campo, None)
+        self.mensajes_adicionales.pop(campo, None)
 
         if (
             self.error_label.isVisible()
             and getattr(self.error_label, "campo_actual", None) == campo
         ):
             self.error_label.hide()
+            self.error_label.campo_actual = None
 
     def _actualizar_estado_visual_todos(self):
         for campo in self.campos_a_validar:
@@ -308,15 +185,15 @@ class SeccionColumnaController(QObject):
         self.mensajes_basicos.pop(campo, None)
         self._actualizar_estado_visual_campo(campo)
 
-    def _marcar_error_tecnico(self, campo, mensaje):
-        self.errores_tecnicos[campo] = True
-        self.mensajes_tecnicos[campo] = mensaje
+    def _marcar_error_adicional(self, campo, mensaje):
+        self.errores_adicionales[campo] = True
+        self.mensajes_adicionales[campo] = mensaje
         self._actualizar_estado_visual_campo(campo)
 
-    def _limpiar_errores_tecnicos_armado(self):
-        for campo in self.campos_tecnicos:
-            self.errores_tecnicos[campo] = False
-            self.mensajes_tecnicos.pop(campo, None)
+    def _limpiar_errores_adicionales_columna(self):
+        for campo in self.campos_adicionales:
+            self.errores_adicionales[campo] = False
+            self.mensajes_adicionales.pop(campo, None)
             self._actualizar_estado_visual_campo(campo)
 
     def _hay_campos_invalidos(self):
@@ -326,11 +203,6 @@ class SeccionColumnaController(QObject):
     # CONEXIONES
     # -------------------------------------------------------------------------
     def _conectar_senales(self):
-        try:
-            self.ui.btn_calcular_columna.clicked.disconnect()
-        except Exception:
-            pass
-
         self.ui.btn_calcular_columna.clicked.connect(self.calcular)
 
         for campo in self.campos_a_validar:
@@ -338,29 +210,13 @@ class SeccionColumnaController(QObject):
             self.editor_a_campo[editor] = campo
 
             if isinstance(campo, QComboBox):
-                try:
-                    campo.currentTextChanged.disconnect()
-                except Exception:
-                    pass
-
                 campo.currentTextChanged.connect(
                     lambda _, le=campo: self.on_modificacion(le)
                 )
-
             else:
-                try:
-                    editor.textChanged.disconnect()
-                except Exception:
-                    pass
-
                 editor.textChanged.connect(
                     lambda _, le=campo: self.on_modificacion(le)
                 )
-
-            try:
-                editor.editingFinished.disconnect()
-            except Exception:
-                pass
 
             if hasattr(editor, "editingFinished"):
                 if campo is self.ui.columna_carga_axial:
@@ -388,7 +244,7 @@ class SeccionColumnaController(QObject):
                 if self.campos_invalidos.get(campo, False):
                     self.error_label.setText(self._mensaje_campo(campo))
                     mostrar_mensaje_error_flotante(
-                        self._editor_para_campo(campo),
+                        campo,
                         self.error_label,
                     )
 
@@ -398,13 +254,19 @@ class SeccionColumnaController(QObject):
         return False
 
     def _finalizar_edicion(self, campo):
-        corregir_y_normalizar(self._editor_para_campo(campo))
+        corregir_y_normalizar(
+            self._editor_para_campo(campo),
+            campo.objectName(),
+        )
         self.on_modificacion(campo)
 
         self._actualizar_datos_si_son_validos()
 
     def _on_editing_finished_axial(self):
-        corregir_y_normalizar(self.ui.columna_carga_axial)
+        corregir_y_normalizar(
+            self.ui.columna_carga_axial,
+            self.ui.columna_carga_axial.objectName(),
+        )
         self._ajustar_carga_axial_a_limites()
 
         self._actualizar_datos_si_son_validos()
@@ -472,7 +334,7 @@ class SeccionColumnaController(QObject):
     # -------------------------------------------------------------------------
     def _validar_sin_mostrar_mensaje(self):
         self._validar_basico_todos()
-        self._validar_tecnica_armado_en_tiempo_real()
+        self._validar_adicional_columna_en_tiempo_real()
 
         if self._campo_tiene_texto(self.ui.columna_carga_axial):
             self._validar_carga_axial(
@@ -500,10 +362,16 @@ class SeccionColumnaController(QObject):
     # -------------------------------------------------------------------------
     def _validar_basico_campo(self, campo):
         texto = self._texto_de_campo(campo)
+
+        if not str(texto).strip():
+            self._marcar_error_basico(campo, "El campo no puede estar vacío.")
+            return False
+
         valor = parsear_numero(texto)
 
         if campo is self.ui.columna_carga_axial:
             valido = valor is not None
+            mensaje = "Formato incorrecto"
 
         elif campo in (
             self.ui.columna_varillas_x,
@@ -516,14 +384,16 @@ class SeccionColumnaController(QObject):
                 and abs(valor - round(valor)) <= 1e-9
                 and int(round(valor)) >= 2
             )
+            mensaje = "Debe ingresar un número entero mayor o igual que 2."
 
         else:
             valido = valor is not None and valor > 0
+            mensaje = "Formato incorrecto"
 
         if valido:
             self._limpiar_error_basico(campo)
         else:
-            self._marcar_error_basico(campo, "Formato incorrecto")
+            self._marcar_error_basico(campo, mensaje)
 
         return valido
 
@@ -542,8 +412,8 @@ class SeccionColumnaController(QObject):
     def on_modificacion(self, campo):
         self._validar_basico_campo(campo)
 
-        if campo in self.campos_tecnicos:
-            self._validar_tecnica_armado_en_tiempo_real()
+        if campo in self.campos_adicionales:
+            self._validar_adicional_columna_en_tiempo_real()
             self._revalidar_carga_axial_si_tiene_valor()
 
         elif campo is self.ui.columna_carga_axial:
@@ -561,14 +431,16 @@ class SeccionColumnaController(QObject):
                 validar_basico=False,
             )
 
-    def _validar_tecnica_armado_en_tiempo_real(self):
-        self._limpiar_errores_tecnicos_armado()
+    def _validar_adicional_columna_en_tiempo_real(self):
+        self._limpiar_errores_adicionales_columna()
 
-        for campo in self.campos_tecnicos:
+        for campo in self.campos_adicionales:
             self._validar_basico_campo(campo)
 
-        ok_ramales = self._validar_ramales_no_mayores_a_varillas()
-        ok_geometria = self._validar_recubrimiento_y_separacion()
+        d = self._datos_numericos_columna()
+
+        ok_ramales = self._validar_ramales_no_mayores_a_varillas(d)
+        ok_geometria = self._validar_recubrimiento_y_separacion(d)
 
         self._actualizar_estado_visual_todos()
 
@@ -586,20 +458,62 @@ class SeccionColumnaController(QObject):
             ),
             "de": self._parse_float(
                 self._texto_de_campo(self.ui.columna_diametro_estribo)
-            )
-            / 10.0,
+            ) / 10.0,
             "d_borde": self._parse_float(
                 self._texto_de_campo(self.ui.columna_diametro_borde)
-            )
-            / 10.0,
+            ) / 10.0,
             "d_esq": self._parse_float(
                 self._texto_de_campo(self.ui.columna_diametro_esquina)
-            )
-            / 10.0,
+            ) / 10.0,
             "nx": self._parse_entero_exacto(self.ui.columna_varillas_x),
             "ny": self._parse_entero_exacto(self.ui.columna_varillas_y),
             "ramales_x": self._parse_entero_exacto(self.ui.columna_ramales_x),
             "ramales_y": self._parse_entero_exacto(self.ui.columna_ramales_y),
+            "separacion": self._parse_float(
+                self._texto_de_campo(self.ui.columna_espaciamiento_estribo)
+            ),
+        }
+
+    def _propiedades_columna(self, d=None):
+        """Calcula una sola vez las propiedades geométricas y de acero."""
+        d = d or self._datos_numericos_columna()
+
+        b = d["b"]
+        h = d["h"]
+        nx = d["nx"]
+        ny = d["ny"]
+        d_borde = d["d_borde"]
+        d_esq = d["d_esq"]
+
+        geometria_ok = b > 0 and h > 0
+        armado_ok = (
+            nx is not None
+            and ny is not None
+            and nx >= 2
+            and ny >= 2
+            and d_borde > 0
+            and d_esq > 0
+        )
+
+        ag = b * h if geometria_ok else None
+        barras_totales = None
+        ast = None
+        rho = None
+
+        if armado_ok:
+            barras_totales = 4 + 2 * max(0, nx - 2) + 2 * max(0, ny - 2)
+            area_esquina = math.pi * d_esq ** 2 / 4.0
+            area_borde = math.pi * d_borde ** 2 / 4.0
+            ast = 4 * area_esquina + (barras_totales - 4) * area_borde
+
+            if ag and ag > 0:
+                rho = 100.0 * ast / ag
+
+        return {
+            "ag": ag,
+            "barras_totales": barras_totales,
+            "ast": ast,
+            "rho": rho,
         }
 
 
@@ -661,6 +575,7 @@ class SeccionColumnaController(QObject):
         self._actualizar_materiales_resumen()
 
         d = self._datos_numericos_columna()
+        p = self._propiedades_columna(d)
 
         b = d["b"]
         h = d["h"]
@@ -671,34 +586,12 @@ class SeccionColumnaController(QObject):
         d_borde = d["d_borde"]
         d_esq = d["d_esq"]
         d_estribo = d["de"]
-        separacion = self._parse_float(
-            self._texto_de_campo(self.ui.columna_espaciamiento_estribo)
-        )
+        separacion = d["separacion"]
 
-        geometria_ok = b > 0 and h > 0
-        armado_ok = (
-            nx is not None
-            and ny is not None
-            and nx >= 2
-            and ny >= 2
-            and d_borde > 0
-            and d_esq > 0
-        )
-
-        ag = b * h if geometria_ok else None
-
-        barras_totales = None
-        ast = None
-        rho = None
-
-        if armado_ok:
-            barras_totales = 4 + 2 * max(0, nx - 2) + 2 * max(0, ny - 2)
-            area_esquina = math.pi * d_esq ** 2 / 4.0
-            area_borde = math.pi * d_borde ** 2 / 4.0
-            ast = 4 * area_esquina + (barras_totales - 4) * area_borde
-
-            if ag and ag > 0:
-                rho = 100.0 * ast / ag
+        ag = p["ag"]
+        barras_totales = p["barras_totales"]
+        ast = p["ast"]
+        rho = p["rho"]
 
         # Encabezados correctos para columna.
         self._set_resumen_texto("lbl_resumen_barras", "Barras totales")
@@ -725,33 +618,78 @@ class SeccionColumnaController(QObject):
             self._set_resumen_visible(nombre, True)
 
         # Dimensiones.
-        self._set_resumen_texto("valor_resumen_b", self._texto_numero(b, "cm") if b > 0 else "-- cm")
-        self._set_resumen_texto("valor_resumen_h", self._texto_numero(h, "cm") if h > 0 else "-- cm")
-        self._set_resumen_texto("valor_resumen_ag", self._texto_numero(ag, "cm²") if ag else "-- cm²")
+        self._set_resumen_texto(
+            "valor_resumen_b",
+            self._texto_numero(b, "cm") if b > 0 else "-- cm",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_h",
+            self._texto_numero(h, "cm") if h > 0 else "-- cm",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_ag",
+            self._texto_numero(ag, "cm²") if ag else "-- cm²",
+        )
 
         # Refuerzo longitudinal.
-        self._set_resumen_texto("valor_resumen_barras", barras_totales if barras_totales is not None else "--")
-        self._set_resumen_texto("valor_resumen_dx", self._texto_numero(d_borde * 10.0, "mm") if d_borde > 0 else "-- mm")
-        self._set_resumen_texto("valor_resumen_de", self._texto_numero(d_esq * 10.0, "mm") if d_esq > 0 else "-- mm")
-        self._set_resumen_texto("valor_resumen_capas_x", nx if nx is not None else "--")
-        self._set_resumen_texto("valor_resumen_capas_y", ny if ny is not None else "--")
+        self._set_resumen_texto(
+            "valor_resumen_barras",
+            barras_totales if barras_totales is not None else "--",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_dx",
+            self._texto_numero(d_borde * 10.0, "mm") if d_borde > 0 else "-- mm",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_de",
+            self._texto_numero(d_esq * 10.0, "mm") if d_esq > 0 else "-- mm",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_capas_x",
+            nx if nx is not None else "--",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_capas_y",
+            ny if ny is not None else "--",
+        )
 
         # Refuerzo transversal.
-        self._set_resumen_texto("valor_resumen_ramales_x", ramales_x if ramales_x is not None else "--")
-        self._set_resumen_texto("valor_resumen_ramales_y", ramales_y if ramales_y is not None else "--")
-        self._set_resumen_texto("valor_resumen_estribo", self._texto_numero(d_estribo * 10.0, "mm") if d_estribo > 0 else "-- mm")
-        self._set_resumen_texto("valor_resumen_sep", self._texto_numero(separacion, "cm") if separacion > 0 else "-- cm")
+        self._set_resumen_texto(
+            "valor_resumen_ramales_x",
+            ramales_x if ramales_x is not None else "--",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_ramales_y",
+            ramales_y if ramales_y is not None else "--",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_estribo",
+            self._texto_numero(d_estribo * 10.0, "mm") if d_estribo > 0 else "-- mm",
+        )
+        self._set_resumen_texto(
+            "valor_resumen_sep",
+            self._texto_numero(separacion, "cm") if separacion > 0 else "-- cm",
+        )
 
         # Propiedades calculadas.
-        self._set_resumen_texto("columna_area_gruesa", self._texto_numero(ag, decimales=2) if ag else "-- cm²")
-        self._set_resumen_texto("columna_total_as", self._texto_numero(ast, decimales=2) if ast is not None else "-- cm²")
-        self._set_resumen_texto("columna_rho", self._texto_numero(rho, decimales=2) if rho is not None else "-- %")
+        self._set_resumen_texto(
+            "columna_area_gruesa",
+            self._texto_numero(ag, decimales=2) if ag else "-- cm²",
+        )
+        self._set_resumen_texto(
+            "columna_total_as",
+            self._texto_numero(ast, decimales=2) if ast is not None else "-- cm²",
+        )
+        self._set_resumen_texto(
+            "columna_rho",
+            self._texto_numero(rho, decimales=2) if rho is not None else "-- %",
+        )
 
     # -------------------------------------------------------------------------
-    # VALIDACIÓN TÉCNICA: RAMALES
+    # VALIDACIÓN ADICIONAL PARA COLUMNA: RAMALES
     # -------------------------------------------------------------------------
-    def _validar_ramales_no_mayores_a_varillas(self):
-        d = self._datos_numericos_columna()
+    def _validar_ramales_no_mayores_a_varillas(self, d=None):
+        d = d or self._datos_numericos_columna()
 
         nx = d["nx"]
         ny = d["ny"]
@@ -761,14 +699,14 @@ class SeccionColumnaController(QObject):
         ok = True
 
         if nx is not None and ramales_x is not None and ramales_x > nx:
-            self._marcar_error_tecnico(
+            self._marcar_error_adicional(
                 self.ui.columna_ramales_x,
                 "Ramales X no puede ser mayor que varillas X.",
             )
             ok = False
 
         if ny is not None and ramales_y is not None and ramales_y > ny:
-            self._marcar_error_tecnico(
+            self._marcar_error_adicional(
                 self.ui.columna_ramales_y,
                 "Ramales Y no puede ser mayor que varillas Y.",
             )
@@ -777,10 +715,10 @@ class SeccionColumnaController(QObject):
         return ok
 
     # -------------------------------------------------------------------------
-    # VALIDACIÓN TÉCNICA: RECUBRIMIENTO Y SEPARACIÓN
+    # VALIDACIÓN ADICIONAL PARA COLUMNA: RECUBRIMIENTO Y SEPARACIÓN
     # -------------------------------------------------------------------------
-    def _validar_recubrimiento_y_separacion(self):
-        d = self._datos_numericos_columna()
+    def _validar_recubrimiento_y_separacion(self, d=None):
+        d = d or self._datos_numericos_columna()
 
         b = d["b"]
         h = d["h"]
@@ -814,22 +752,22 @@ class SeccionColumnaController(QObject):
         if ancho_centros <= 0:
             mensaje = "Recubrimiento excesivo en la base."
 
-            self._marcar_error_tecnico(self.ui.columna_base, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_recubrimiento, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_estribo, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_borde, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_esquina, mensaje)
+            self._marcar_error_adicional(self.ui.columna_base, mensaje)
+            self._marcar_error_adicional(self.ui.columna_recubrimiento, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_estribo, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_borde, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_esquina, mensaje)
 
             ok = False
 
         if alto_centros <= 0:
             mensaje = "Recubrimiento excesivo en la altura."
 
-            self._marcar_error_tecnico(self.ui.columna_altura, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_recubrimiento, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_estribo, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_borde, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_esquina, mensaje)
+            self._marcar_error_adicional(self.ui.columna_altura, mensaje)
+            self._marcar_error_adicional(self.ui.columna_recubrimiento, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_estribo, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_borde, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_esquina, mensaje)
 
             ok = False
 
@@ -845,22 +783,22 @@ class SeccionColumnaController(QObject):
         if separacion_libre_x < SEPARACION_MINIMA_LIBRE_CM:
             mensaje = f"Separación X insuficiente: {separacion_libre_x:.2f} cm."
 
-            self._marcar_error_tecnico(self.ui.columna_base, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_varillas_x, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_recubrimiento, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_borde, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_esquina, mensaje)
+            self._marcar_error_adicional(self.ui.columna_base, mensaje)
+            self._marcar_error_adicional(self.ui.columna_varillas_x, mensaje)
+            self._marcar_error_adicional(self.ui.columna_recubrimiento, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_borde, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_esquina, mensaje)
 
             ok = False
 
         if separacion_libre_y < SEPARACION_MINIMA_LIBRE_CM:
             mensaje = f"Separación Y insuficiente: {separacion_libre_y:.2f} cm."
 
-            self._marcar_error_tecnico(self.ui.columna_altura, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_varillas_y, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_recubrimiento, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_borde, mensaje)
-            self._marcar_error_tecnico(self.ui.columna_diametro_esquina, mensaje)
+            self._marcar_error_adicional(self.ui.columna_altura, mensaje)
+            self._marcar_error_adicional(self.ui.columna_varillas_y, mensaje)
+            self._marcar_error_adicional(self.ui.columna_recubrimiento, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_borde, mensaje)
+            self._marcar_error_adicional(self.ui.columna_diametro_esquina, mensaje)
 
             ok = False
 
@@ -882,40 +820,18 @@ class SeccionColumnaController(QObject):
         fy = self._parse_float(datos_s.get("esfuerzo_fy"), 0.0)
 
         d = self._datos_numericos_columna()
+        p = self._propiedades_columna(d)
 
-        b = d["b"]
-        h = d["h"]
-        nx = d["nx"]
-        ny = d["ny"]
-        d_gen = d["d_borde"]
-        d_esq = d["d_esq"]
+        ag = p["ag"]
+        ast = p["ast"]
 
-        if (
-            fc <= 0
-            or fy <= 0
-            or b <= 0
-            or h <= 0
-            or nx is None
-            or ny is None
-            or nx < 2
-            or ny < 2
-            or d_gen <= 0
-            or d_esq <= 0
-        ):
+        if fc <= 0 or fy <= 0 or ag is None or ast is None:
             return None, None
 
-        Ag = b * h
-
-        A_esq = math.pi * d_esq ** 2 / 4.0
-        A_gen = math.pi * d_gen ** 2 / 4.0
-
-        n_total = 4 + 2 * max(0, nx - 2) + 2 * max(0, ny - 2)
-        Ast = 4 * A_esq + (n_total - 4) * A_gen
-
-        P0 = 0.85 * fc * (Ag - Ast) + fy * Ast
+        P0 = 0.85 * fc * (ag - ast) + fy * ast
 
         Pmin = -0.80 * P0
-        Pmax = fy * Ast
+        Pmax = fy * ast
 
         return Pmin, Pmax
 
@@ -925,8 +841,8 @@ class SeccionColumnaController(QObject):
         if validar_basico:
             self._validar_basico_campo(le)
 
-        self.errores_tecnicos[le] = False
-        self.mensajes_tecnicos.pop(le, None)
+        self.errores_adicionales[le] = False
+        self.mensajes_adicionales.pop(le, None)
 
         if self.errores_basicos.get(le, False):
             self._actualizar_estado_visual_campo(le)
@@ -948,12 +864,12 @@ class SeccionColumnaController(QObject):
             else:
                 mensaje = "Carga axial fuera de rango."
 
-            self._marcar_error_tecnico(le, mensaje)
+            self._marcar_error_adicional(le, mensaje)
 
             if mostrar_tooltip:
                 self.error_label.setText(self._mensaje_campo(le))
                 mostrar_mensaje_error_flotante(
-                    self._editor_para_campo(le),
+                    le,
                     self.error_label,
                 )
 
@@ -991,7 +907,7 @@ class SeccionColumnaController(QObject):
     # -------------------------------------------------------------------------
     def validar_campos(self):
         self._validar_basico_todos()
-        self._validar_tecnica_armado_en_tiempo_real()
+        self._validar_adicional_columna_en_tiempo_real()
         self._validar_carga_axial(
             mostrar_tooltip=False,
             validar_basico=False,
@@ -1005,14 +921,12 @@ class SeccionColumnaController(QObject):
         self._enfocar_campo(campo_invalido)
         return False
 
-
     def _primer_campo_invalido(self):
         for campo in self.campos_a_validar:
             if self.campos_invalidos.get(campo, False):
                 return campo
 
         return None
-
 
     def _enfocar_campo(self, campo):
         editor = self._editor_para_campo(campo)
@@ -1021,17 +935,60 @@ class SeccionColumnaController(QObject):
         if hasattr(editor, "selectAll"):
             editor.selectAll()
 
+    def _ruta_icono(self, nombre):
+        return Path(__file__).resolve().parent / "New folder" / nombre
+
+    def _icono(self, nombre):
+        ruta = self._ruta_icono(nombre)
+
+        if ruta.exists():
+            return QIcon(str(ruta))
+
+        owner = getattr(self.ui, "_owner", None)
+
+        if owner is not None and hasattr(owner, "_icono"):
+            icono_owner = owner._icono(nombre)
+
+            if not icono_owner.isNull():
+                return icono_owner
+
+        ruta_fallback = self._ruta_icono("calcular.png")
+
+        if ruta_fallback.exists():
+            return QIcon(str(ruta_fallback))
+
+        return QIcon(str(ruta))
+
+    def _mostrar_mensaje(self, titulo, mensaje, tipo, icono="error_calculo.png"):
+        parent = getattr(self.ui, "pg_viga", None) or getattr(self.ui, "pg_columna", None)
+
+        msg = QMessageBox(parent)
+        msg.setWindowTitle(titulo)
+        msg.setText(mensaje)
+        msg.setIcon(tipo)
+        msg.setWindowIcon(self._icono(icono))
+        msg.setStandardButtons(QMessageBox.Ok)
+        return msg.exec()
+
+    def _mostrar_advertencia(self, titulo, mensaje, icono="error_calculo.png"):
+        return self._mostrar_mensaje(titulo, mensaje, QMessageBox.Warning, icono)
+
+    def _mostrar_error(self, titulo, mensaje, icono="error_calculo.png"):
+        return self._mostrar_mensaje(titulo, mensaje, QMessageBox.Critical, icono)
+
+    def _mostrar_informacion(self, titulo, mensaje, icono="calcular.png"):
+        return self._mostrar_mensaje(titulo, mensaje, QMessageBox.Information, icono)
 
     # -------------------------------------------------------------------------
     # CALCULAR
     # -------------------------------------------------------------------------
     def calcular(self):
         if not self.validar_campos():
-            QMessageBox.warning(
-                self.ui.pg_columna,
+            self._mostrar_advertencia(
                 "Error en el cálculo",
                 "No se pudo calcular la columna.\n\n"
                 "Revisa los campos marcados en rojo.",
+                "error_calculo.png",
             )
             return False
 
@@ -1043,18 +1000,18 @@ class SeccionColumnaController(QObject):
                 self.datos_guardados_callback(datos)
 
         except Exception:
-            QMessageBox.critical(
-                self.ui.pg_columna,
+            self._mostrar_error(
                 "Error en el cálculo",
                 "No se pudo calcular la columna.\n\n"
                 "Revisa los datos ingresados e inténtalo nuevamente.",
+                "error_calculo.png",
             )
             return False
 
-        QMessageBox.information(
-            self.ui.pg_columna,
+        self._mostrar_informacion(
             "Cálculo terminado",
             "La columna se calculó correctamente.",
+            "calcular.png",
         )
 
         return True

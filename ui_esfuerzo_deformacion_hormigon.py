@@ -1,21 +1,21 @@
+from pathlib import Path
+
 from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QVBoxLayout,
-    QGridLayout,
     QSizePolicy,
+    QVBoxLayout,
     QWidget,
 )
 
 
 class ValueLabel(QLabel):
-    """Valor mostrado como texto de resumen, compatible con widgets antiguos."""
-
     def __init__(self, parent=None, suffix=""):
         super().__init__(parent)
         self._raw_text = ""
@@ -42,6 +42,13 @@ class Ui_esfuerzo_deformacion_hormigon(object):
         if not esfuerzo_deformacion_hormigon.objectName():
             esfuerzo_deformacion_hormigon.setObjectName("esfuerzo_deformacion_hormigon")
 
+        ruta_icono = (
+            Path(__file__).resolve().parent
+            / "New folder"
+            / "esfuerzo_deformacion_hormigon.png"
+        )
+        esfuerzo_deformacion_hormigon.setWindowIcon(QIcon(str(ruta_icono)))
+
         esfuerzo_deformacion_hormigon.resize(1000, 500)
         esfuerzo_deformacion_hormigon.setMinimumSize(QSize(1000, 500))
         esfuerzo_deformacion_hormigon.setMaximumSize(QSize(1000, 500))
@@ -56,7 +63,7 @@ class Ui_esfuerzo_deformacion_hormigon(object):
 
         self.layout_principal = QHBoxLayout(esfuerzo_deformacion_hormigon)
         self.layout_principal.setObjectName("layout_principal")
-        self.layout_principal.setContentsMargins(12, 12, 12, 12)
+        self.layout_principal.setContentsMargins(14, 14, 14, 14)
         self.layout_principal.setSpacing(14)
 
         self._crear_panel_izquierdo(esfuerzo_deformacion_hormigon)
@@ -85,64 +92,129 @@ class Ui_esfuerzo_deformacion_hormigon(object):
         self.layout_principal.addWidget(self.panel_izquierdo)
 
     def _crear_informacion_general(self):
-        self.grupo_informacion_general = self._crear_card(self.panel_izquierdo, "Información General", "grupo_informacion_general")
+        self.grupo_informacion_general = self._crear_card(
+            self.panel_izquierdo, "Información General", "grupo_informacion_general"
+        )
         self.grupo_informacion_general.setFixedHeight(135)
         self.layout_panel_izquierdo.addWidget(self.grupo_informacion_general)
 
-        self.layout_informacion_general = QGridLayout(self.grupo_informacion_general.contenido)
+        self.layout_informacion_general = QGridLayout(
+            self.grupo_informacion_general.contenido
+        )
         self.layout_informacion_general.setObjectName("layout_informacion_general")
         self.layout_informacion_general.setContentsMargins(18, 10, 12, 12)
         self.layout_informacion_general.setHorizontalSpacing(8)
         self.layout_informacion_general.setVerticalSpacing(7)
 
-        self.lbl_nombre_material = self._label("lbl_nombre_material", self.grupo_informacion_general.contenido, self.ancho_label)
-        self.lbl_esfuerzo_compresion_fc = self._label("lbl_esfuerzo_compresion_fc", self.grupo_informacion_general.contenido, self.ancho_label)
-        self.lbl_modulo_elasticidad_ec = self._label("lbl_modulo_elasticidad_ec", self.grupo_informacion_general.contenido, self.ancho_label)
+        self.lbl_nombre_material = self._label(
+            "lbl_nombre_material",
+            self.grupo_informacion_general.contenido,
+            self.ancho_label,
+        )
+        self.lbl_esfuerzo_compresion_fc = self._label(
+            "lbl_esfuerzo_compresion_fc",
+            self.grupo_informacion_general.contenido,
+            self.ancho_label,
+        )
+        self.lbl_modulo_elasticidad_ec = self._label(
+            "lbl_modulo_elasticidad_ec",
+            self.grupo_informacion_general.contenido,
+            self.ancho_label,
+        )
 
-        self.input_nombre_material = self._value_label("input_nombre_material", self.grupo_informacion_general.contenido)
-        self.input_esfuerzo_compresion_fc = self._value_label("input_esfuerzo_compresion_fc", self.grupo_informacion_general.contenido, suffix="kg/cm²")
-        self.input_modulo_elasticidad_ec = self._value_label("input_modulo_elasticidad_ec", self.grupo_informacion_general.contenido, suffix="kg/cm²")
+        self.input_nombre_material = self._value_label(
+            "input_nombre_material", self.grupo_informacion_general.contenido
+        )
+        self.input_esfuerzo_compresion_fc = self._value_label(
+            "input_esfuerzo_compresion_fc",
+            self.grupo_informacion_general.contenido,
+            suffix="kg/cm²",
+        )
+        self.input_modulo_elasticidad_ec = self._value_label(
+            "input_modulo_elasticidad_ec",
+            self.grupo_informacion_general.contenido,
+            suffix="kg/cm²",
+        )
 
-        self.lbl_unidad_esfuerzo_fc = self._unit_label("lbl_unidad_esfuerzo_fc", self.grupo_informacion_general.contenido)
-        self.lbl_unidad_modulo_ec = self._unit_label("lbl_unidad_modulo_ec", self.grupo_informacion_general.contenido)
+        self.lbl_unidad_esfuerzo_fc = self._unit_label(
+            "lbl_unidad_esfuerzo_fc", self.grupo_informacion_general.contenido
+        )
+        self.lbl_unidad_modulo_ec = self._unit_label(
+            "lbl_unidad_modulo_ec", self.grupo_informacion_general.contenido
+        )
         self.lbl_unidad_esfuerzo_fc.hide()
         self.lbl_unidad_modulo_ec.hide()
 
-        self._add_form_row(self.layout_informacion_general, 0, self.lbl_nombre_material, self.input_nombre_material)
-        self._add_form_row(self.layout_informacion_general, 1, self.lbl_esfuerzo_compresion_fc, self.input_esfuerzo_compresion_fc, self.lbl_unidad_esfuerzo_fc)
-        self._add_form_row(self.layout_informacion_general, 2, self.lbl_modulo_elasticidad_ec, self.input_modulo_elasticidad_ec, self.lbl_unidad_modulo_ec)
+        self._add_form_row(
+            self.layout_informacion_general,
+            0,
+            self.lbl_nombre_material,
+            self.input_nombre_material,
+        )
+        self._add_form_row(
+            self.layout_informacion_general,
+            1,
+            self.lbl_esfuerzo_compresion_fc,
+            self.input_esfuerzo_compresion_fc,
+            self.lbl_unidad_esfuerzo_fc,
+        )
+        self._add_form_row(
+            self.layout_informacion_general,
+            2,
+            self.lbl_modulo_elasticidad_ec,
+            self.input_modulo_elasticidad_ec,
+            self.lbl_unidad_modulo_ec,
+        )
 
     def _crear_modelos_constitutivos(self):
-        self.grupo_modelos_constitutivos = self._crear_card(self.panel_izquierdo, "Modelos Constitutivos", "grupo_modelos_constitutivos")
+        self.grupo_modelos_constitutivos = self._crear_card(
+            self.panel_izquierdo, "Modelos Constitutivos", "grupo_modelos_constitutivos"
+        )
         self.grupo_modelos_constitutivos.setFixedHeight(130)
         self.layout_panel_izquierdo.addWidget(self.grupo_modelos_constitutivos)
 
-        self.layout_modelos_constitutivos = QVBoxLayout(self.grupo_modelos_constitutivos.contenido)
+        self.layout_modelos_constitutivos = QVBoxLayout(
+            self.grupo_modelos_constitutivos.contenido
+        )
         self.layout_modelos_constitutivos.setObjectName("layout_modelos_constitutivos")
         self.layout_modelos_constitutivos.setContentsMargins(35, 10, 14, 12)
         self.layout_modelos_constitutivos.setSpacing(8)
 
-        self.check_modelo_hognestad = QCheckBox(self.grupo_modelos_constitutivos.contenido)
+        self.check_modelo_hognestad = QCheckBox(
+            self.grupo_modelos_constitutivos.contenido
+        )
         self.check_modelo_hognestad.setObjectName("check_modelo_hognestad")
         self.check_modelo_hognestad.setChecked(True)
 
-        self.check_modelo_mander_no_confinado = QCheckBox(self.grupo_modelos_constitutivos.contenido)
-        self.check_modelo_mander_no_confinado.setObjectName("check_modelo_mander_no_confinado")
+        self.check_modelo_mander_no_confinado = QCheckBox(
+            self.grupo_modelos_constitutivos.contenido
+        )
+        self.check_modelo_mander_no_confinado.setObjectName(
+            "check_modelo_mander_no_confinado"
+        )
         self.check_modelo_mander_no_confinado.setChecked(True)
 
-        self.check_modelo_mander_confinado = QCheckBox(self.grupo_modelos_constitutivos.contenido)
-        self.check_modelo_mander_confinado.setObjectName("check_modelo_mander_confinado")
+        self.check_modelo_mander_confinado = QCheckBox(
+            self.grupo_modelos_constitutivos.contenido
+        )
+        self.check_modelo_mander_confinado.setObjectName(
+            "check_modelo_mander_confinado"
+        )
         self.check_modelo_mander_confinado.setChecked(True)
 
         self.layout_modelos_constitutivos.addWidget(self.check_modelo_hognestad)
-        self.layout_modelos_constitutivos.addWidget(self.check_modelo_mander_no_confinado)
+        self.layout_modelos_constitutivos.addWidget(
+            self.check_modelo_mander_no_confinado
+        )
         self.layout_modelos_constitutivos.addWidget(self.check_modelo_mander_confinado)
         self.layout_modelos_constitutivos.addStretch()
 
     def _crear_boton_tabla(self):
         self.btn_mostrar_tabla = QPushButton(self.panel_izquierdo)
         self.btn_mostrar_tabla.setObjectName("btn_mostrar_tabla")
-        self.btn_mostrar_tabla.setFixedSize(self.ancho_boton_tabla, self.alto_boton_tabla)
+        self.btn_mostrar_tabla.setFixedSize(
+            self.ancho_boton_tabla, self.alto_boton_tabla
+        )
 
         self.layout_boton_tabla = QHBoxLayout()
         self.layout_boton_tabla.setObjectName("layout_boton_tabla")
@@ -163,7 +235,9 @@ class Ui_esfuerzo_deformacion_hormigon(object):
         self.layout_panel_derecho.setSpacing(0)
 
         self.frame_grafica_esfuerzo_deformacion = QFrame(self.panel_derecho)
-        self.frame_grafica_esfuerzo_deformacion.setObjectName("frame_grafica_esfuerzo_deformacion")
+        self.frame_grafica_esfuerzo_deformacion.setObjectName(
+            "frame_grafica_esfuerzo_deformacion"
+        )
         self.frame_grafica_esfuerzo_deformacion.setFrameShape(QFrame.Shape.StyledPanel)
         self.frame_grafica_esfuerzo_deformacion.setMinimumSize(QSize(610, 430))
         self.frame_grafica_esfuerzo_deformacion.setSizePolicy(
@@ -176,19 +250,27 @@ class Ui_esfuerzo_deformacion_hormigon(object):
         self.layout_frame_grafica.setContentsMargins(8, 8, 8, 8)
         self.layout_frame_grafica.setSpacing(0)
 
-        self.contenedor_grafico_esfuerzo_deformacion = QWidget(self.frame_grafica_esfuerzo_deformacion)
-        self.contenedor_grafico_esfuerzo_deformacion.setObjectName("contenedor_grafico_esfuerzo_deformacion")
+        self.contenedor_grafico_esfuerzo_deformacion = QWidget(
+            self.frame_grafica_esfuerzo_deformacion
+        )
+        self.contenedor_grafico_esfuerzo_deformacion.setObjectName(
+            "contenedor_grafico_esfuerzo_deformacion"
+        )
         self.contenedor_grafico_esfuerzo_deformacion.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Expanding,
         )
 
-        self.layout_contenedor_grafico = QVBoxLayout(self.contenedor_grafico_esfuerzo_deformacion)
+        self.layout_contenedor_grafico = QVBoxLayout(
+            self.contenedor_grafico_esfuerzo_deformacion
+        )
         self.layout_contenedor_grafico.setObjectName("layout_contenedor_grafico")
         self.layout_contenedor_grafico.setContentsMargins(0, 0, 0, 0)
         self.layout_contenedor_grafico.setSpacing(0)
 
-        self.layout_frame_grafica.addWidget(self.contenedor_grafico_esfuerzo_deformacion, 1)
+        self.layout_frame_grafica.addWidget(
+            self.contenedor_grafico_esfuerzo_deformacion, 1
+        )
         self.layout_panel_derecho.addWidget(self.frame_grafica_esfuerzo_deformacion, 1)
         self.layout_principal.addWidget(self.panel_derecho, 1)
 
@@ -256,20 +338,64 @@ class Ui_esfuerzo_deformacion_hormigon(object):
     # TEXTOS
     # ------------------------------------------------------------------
     def retranslateUi(self, esfuerzo_deformacion_hormigon):
-        esfuerzo_deformacion_hormigon.setWindowTitle(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Diagrama Esfuerzo-Deformación", None))
+        esfuerzo_deformacion_hormigon.setWindowTitle(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Diagrama Esfuerzo-Deformación", None
+            )
+        )
 
-        self.grupo_informacion_general.titulo.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Información General", None))
-        self.lbl_nombre_material.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Nombre del material", None))
-        self.lbl_esfuerzo_compresion_fc.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Esfuerzo de compresión, f'c", None))
-        self.lbl_modulo_elasticidad_ec.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Módulo de Elasticidad, Ec", None))
+        self.grupo_informacion_general.titulo.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Información General", None
+            )
+        )
+        self.lbl_nombre_material.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Nombre del material", None
+            )
+        )
+        self.lbl_esfuerzo_compresion_fc.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Esfuerzo de compresión, f'c", None
+            )
+        )
+        self.lbl_modulo_elasticidad_ec.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Módulo de Elasticidad, Ec", None
+            )
+        )
         self.input_nombre_material.setText("")
         self.input_esfuerzo_compresion_fc.setText("")
         self.input_modulo_elasticidad_ec.setText("")
-        self.lbl_unidad_esfuerzo_fc.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "kg/cm²", None))
-        self.lbl_unidad_modulo_ec.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "kg/cm²", None))
+        self.lbl_unidad_esfuerzo_fc.setText(
+            QCoreApplication.translate("esfuerzo_deformacion_hormigon", "kg/cm²", None)
+        )
+        self.lbl_unidad_modulo_ec.setText(
+            QCoreApplication.translate("esfuerzo_deformacion_hormigon", "kg/cm²", None)
+        )
 
-        self.grupo_modelos_constitutivos.titulo.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Modelos Constitutivos", None))
-        self.check_modelo_hognestad.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Hognestad", None))
-        self.check_modelo_mander_no_confinado.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Mander no confinado", None))
-        self.check_modelo_mander_confinado.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Mander confinado", None))
-        self.btn_mostrar_tabla.setText(QCoreApplication.translate("esfuerzo_deformacion_hormigon", "Mostrar Tabla", None))
+        self.grupo_modelos_constitutivos.titulo.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Modelos Constitutivos", None
+            )
+        )
+        self.check_modelo_hognestad.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Hognestad", None
+            )
+        )
+        self.check_modelo_mander_no_confinado.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Mander no confinado", None
+            )
+        )
+        self.check_modelo_mander_confinado.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Mander confinado", None
+            )
+        )
+        self.btn_mostrar_tabla.setText(
+            QCoreApplication.translate(
+                "esfuerzo_deformacion_hormigon", "Mostrar Tabla", None
+            )
+        )

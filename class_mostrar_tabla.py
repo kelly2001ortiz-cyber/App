@@ -21,8 +21,6 @@ from PySide6.QtWidgets import (
 
 
 class CardFrame(QFrame):
-    """Tarjeta tipo ui_definir_fibras con compatibilidad setTitle()."""
-
     def __init__(self, parent=None):
         super().__init__(parent)
         self.titulo = None
