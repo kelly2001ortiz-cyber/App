@@ -1,5 +1,6 @@
 from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont, QIntValidator
+from pathlib import Path
+from PySide6.QtGui import QFont, QIntValidator, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -24,6 +25,9 @@ class Ui_definir_fibras(object):
     def setupUi(self, definir_fibras):
         if not definir_fibras.objectName():
             definir_fibras.setObjectName("definir_fibras")
+
+        ruta_icono = Path(__file__).resolve().parent / "New folder" / "definir_fibras.png"
+        definir_fibras.setWindowIcon(QIcon(str(ruta_icono)))
 
         definir_fibras.resize(430, 260)
         definir_fibras.setMinimumSize(QSize(430, 260))

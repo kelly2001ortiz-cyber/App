@@ -9,7 +9,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QSizePolicy
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
@@ -37,6 +37,7 @@ class dibujar_seccion(QWidget):
         # ------------------------------------------------------------------
         self._cerrando = False
         self._cid_motion = None
+        self._cid_release = None
         self._cid_draw = None
         self._cid_leave_axes = None
         self._cid_leave_figure = None
@@ -53,9 +54,6 @@ class dibujar_seccion(QWidget):
         self._cover_patch = None
         self._core_rect = None
         self.highlight_artist = None
-
-        # self.color_cover = "#00FFFF"
-        # self.color_core = "#FFFF00"
 
         self.color_cover = '#BFEFF2'
         self.color_core = '#F3F1A8'
@@ -104,6 +102,11 @@ class dibujar_seccion(QWidget):
         self._cid_motion = self.canvas.mpl_connect(
             "motion_notify_event",
             self.on_mouse_move,
+        )
+
+        self._cid_release = self.canvas.mpl_connect(
+            "button_release_event",
+            self.desactivar_pan_zoom,
         )
 
         self._cid_draw = self.canvas.mpl_connect(
@@ -765,6 +768,29 @@ class dibujar_seccion(QWidget):
             self.canvas.draw_idle()
 
     # -------------------------------------------------------------------------
+    # DESACTIVAR PAN / ZOOM
+    # -------------------------------------------------------------------------
+    def desactivar_pan_zoom(self, event=None):
+        if self._cerrando:
+            return
+
+        QTimer.singleShot(0, self._desactivar_herramienta_toolbar)
+
+    def _desactivar_herramienta_toolbar(self):
+        if self._cerrando:
+            return
+
+        modo = str(getattr(self.toolbar, "mode", "")).lower()
+
+        if "pan" in modo:
+            self.toolbar.pan()
+
+        elif "zoom" in modo:
+            self.toolbar.zoom()
+
+        self.canvas.draw_idle()
+
+    # -------------------------------------------------------------------------
     # LIBERACIÓN SEGURA DE FIGURA
     # -------------------------------------------------------------------------
     def liberar_figura(self):
@@ -777,6 +803,9 @@ class dibujar_seccion(QWidget):
             try:
                 if self._cid_motion is not None:
                     self.canvas.mpl_disconnect(self._cid_motion)
+
+                if self._cid_release is not None:
+                    self.canvas.mpl_disconnect(self._cid_release)
 
                 if self._cid_draw is not None:
                     self.canvas.mpl_disconnect(self._cid_draw)
@@ -791,6 +820,7 @@ class dibujar_seccion(QWidget):
                 pass
 
         self._cid_motion = None
+        self._cid_release = None
         self._cid_draw = None
         self._cid_leave_axes = None
         self._cid_leave_figure = None

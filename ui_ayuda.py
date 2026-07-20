@@ -16,21 +16,13 @@ from PySide6.QtWidgets import (
 
 class Ui_ayuda(object):
     CAMPO_ALTO = 24
-
-    # Carpeta donde debes colocar los PDF de ayuda.
-    # Debe quedar junto a este archivo:
-    # proyecto/
-    #   ui_ayuda.py
-    #   documentacion/
-    #       manual_menu_archivo.pdf
-    #       nota_tecnica_mander.pdf
     CARPETA_DOCUMENTACION = "documentacion"
 
     def setupUi(self, ayuda):
         if not ayuda.objectName():
             ayuda.setObjectName("ayuda")
 
-        ayuda.setWindowIcon(QIcon("New folder/ayuda.png"))
+        ayuda.setWindowIcon(QIcon("New folder/documentacion.png"))
 
         ayuda.resize(430, 300)
         ayuda.setMinimumSize(QSize(430, 300))
@@ -116,16 +108,16 @@ class Ui_ayuda(object):
         self.treeWidget.clear()
 
         manual = self._agregar_grupo("Manual")
-        self._agregar_pdf(manual, "Manual de Usuario", "BORRADOR01_Parte_1_Manual_de_Usuario.pdf")
+        self._agregar_pdf(manual, "Manual de Usuario", "Manual_de_Usuario.pdf")
 
         nota_tecnica = self._agregar_grupo("Nota técnica")
-        self._agregar_pdf(nota_tecnica, "Nota Tecnica", "BORRADOR01_Parte_2_Nota_Tecnica.pdf")
+        self._agregar_pdf(nota_tecnica, "Nota Tecnica", "Nota_Tecnica.pdf")
 
         ejemplos = self._agregar_grupo("Ejemplos")
-        self._agregar_pdf(ejemplos, "Ejemplo A", "ejemplo_a.pdf")
-        self._agregar_pdf(ejemplos, "Ejemplo B", "ejemplo_b.pdf")
-        self._agregar_pdf(ejemplos, "Ejemplo C", "ejemplo_c.pdf")
-        self._agregar_pdf(ejemplos, "Ejemplo D", "ejemplo_d.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo A", "Ejemplo_A.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo B", "Ejemplo_B.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo C", "Ejemplo_C.pdf")
+        self._agregar_pdf(ejemplos, "Ejemplo D", "Ejemplo_D.pdf")
 
         manual.setExpanded(False)
         nota_tecnica.setExpanded(False)

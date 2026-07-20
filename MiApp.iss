@@ -1,47 +1,39 @@
-; ====== VARIABLES (puedes editar) ======
-#define MyAppName "MiApp"
-#define MyAppVersion "1.0.0"
-#define MyAppPublisher "Kelly"
-#define MyAppExeName "MiApp.exe"
+#define MyAppName "MocaPy"
+#define MyAppVersion "1.0"
+#define MyAppPublisher "Carlos Cuesta"
+#define MyAppExeName "MocaPy.exe"
 
-; ====== SETUP ======
 [Setup]
-; Crea un GUID único (en Inno: Tools > Generate GUID) y pega aquí:
-AppId={{YOUR-GUID-HERE}}
+AppId={{0B1153B6-FC52-4611-9302-C50DC8C41E2F}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\{#MyAppName}
+
+DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
+PrivilegesRequired=lowest
+
 OutputDir=dist_installer
-OutputBaseFilename={#MyAppName}-Setup
+OutputBaseFilename=Instalador_MocaPy
+SetupIconFile=New folder\icono_programa.ico
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
-; Si tienes icono del instalador, descomenta:
-; SetupIconFile=icon.ico
-; Si tu app es 64-bit y quieres instalar en Program Files (no x86):
-ArchitecturesInstallIn64BitMode=x64
+DisableProgramGroupPage=yes
+UninstallDisplayIcon={app}\{#MyAppExeName}
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
-; ====== ARCHIVOS ======
-; *** ONEFILE (un solo MiApp.exe) ***
-[Files]
-Source: "dist\MiApp.exe"; DestDir: "{app}"; Flags: ignoreversion
-
-; Si usaste modo carpeta (ONEDIR), COMENTA la línea anterior y usa esta:
-; Source: "dist\MiApp\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
-
-; ====== ACCESOS DIRECTOS ======
-[Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
-
 [Tasks]
-Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Atajos:"; Flags: unchecked
+Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: unchecked
 
-; ====== POST-INSTALACIÓN ======
+[Files]
+Source: "dist\MocaPy\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Iniciar {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Ejecutar {#MyAppName}"; Flags: nowait postinstall skipifsilent

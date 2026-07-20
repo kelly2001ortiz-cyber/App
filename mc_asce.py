@@ -246,7 +246,6 @@ def calcular_columna(mat, sec, datos_asce, direccion, V_usuario=None, n=100):
     fc, Ec, ec0, ecu, fy, ey = mat
     es_x = str(direccion).strip().lower().endswith("x")
 
-    # Se conserva tu convencion: para Direccion X se invierten base/altura y varillas/ramales.
     if es_x:
         b = _num(sec, "columna_altura")
         h = _num(sec, "columna_base")
@@ -282,7 +281,7 @@ def calcular_columna(mat, sec, datos_asce, direccion, V_usuario=None, n=100):
     d = h - dl
     A = b * h
     I = b * h ** 3 / 12
-    rel_axial_EI = P0 / ((b * h / 100**2) * fc * 10) # Relacion axial para determinar factor de rigidez.
+    rel_axial_EI = P0 / ((b * h / 100**2) * fc * 10) # Relacion axial para determinar factor de rigidez
     factor_EI = 0.70 if rel_axial_EI > 0.5 else 0.30  # Obtenido de ASCE
     EI = factor_EI * Ec * 10 * I / 100**4
     Av = ram_x * np.pi / 4 * d_est ** 2

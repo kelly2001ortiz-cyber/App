@@ -1,5 +1,6 @@
 from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont, QDoubleValidator, QIntValidator
+from pathlib import Path
+from PySide6.QtGui import QFont, QDoubleValidator, QIntValidator, QIcon
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -26,6 +27,9 @@ class Ui_parametros_analisis(object):
     def setupUi(self, parametros_analisis):
         if not parametros_analisis.objectName():
             parametros_analisis.setObjectName("parametros_analisis")
+
+        ruta_icono = Path(__file__).resolve().parent / "New folder" / "definir_parametros_analisis.png"
+        parametros_analisis.setWindowIcon(QIcon(str(ruta_icono)))
 
         parametros_analisis.resize(430, 330)
         parametros_analisis.setMinimumSize(QSize(430, 330))

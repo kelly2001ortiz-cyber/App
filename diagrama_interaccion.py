@@ -1,161 +1,129 @@
 import numpy as np
 from scipy.optimize import root_scalar
+
 from seccion import utilidades
+
 
 barras_columna = utilidades.barras_columna
 
 
 def prop_eje(b, h, eje):
-    """
-    Retorna las dimensiones efectivas según el eje de análisis.
-
-    bw : ancho del bloque de compresión de Whitney
-    d  : profundidad en la dirección de la deformación
-    """
-    eje = eje.lower().strip()
+    """Devuelve el ancho y la profundidad efectivos para el eje analizado."""
+    eje = str(eje).strip().lower()
 
     if eje == "x":
-        bw = b
-        d = h
-    elif eje == "y":
-        bw = h
-        d = b
-    else:
-        raise ValueError(f"Eje de análisis no válido: {eje}")
+        return b, h
+    if eje == "y":
+        return h, b
 
-    return bw, d
-
+    raise ValueError(f"Eje de análisis no válido: {eje}")
 
 def acero_bilineal(es, fy, Es):
-    """
-    Modelo bilineal para acero de refuerzo.
-
-    Parámetros:
-        es : deformación del acero
-        fy : esfuerzo de fluencia
-        Es : módulo elástico del acero
-
-    Retorna:
-        fs : esfuerzo del acero
-    """
+    """Calcula el esfuerzo del acero mediante un modelo bilineal."""
     es = np.asarray(es, dtype=float)
-    fs = np.zeros_like(es, dtype=float)
-
     ey = fy / Es
-    abs_es = np.abs(es)
-    signo = np.sign(es)
 
-    z1 = abs_es <= ey
-    fs[z1] = Es * es[z1]
+    return np.where(
+        np.abs(es) <= ey,
+        Es * es,
+        fy * np.sign(es),
+    )
 
-    z2 = abs_es > ey
-    fs[z2] = fy * signo[z2]
-
-    return fs
-
-
-def hormigon_whitney(fc0, bw, d, c, b1):
-    """
-    Resultantes del bloque equivalente de compresión de Whitney.
-    """
-    fc = 0.85 * fc0
-    a = b1 * c
-
-    P = fc * bw * a
-    M = P * (d / 2 - a / 2)
-
-    return P, M
+def hormigon_whitney(fc0, bw, d, c, beta_1):
+    """Calcula las resultantes del bloque equivalente de Whitney."""
+    a = beta_1 * c
+    carga = 0.85 * fc0 * bw * a
+    momento = carga * (d / 2.0 - a / 2.0)
+    return carga, momento
 
 
 def resultantes(bw, d, As, c, fc0, e_cu, fy, Es):
-    """
-    Calcula la carga axial y el momento nominal para una profundidad c.
+    """Calcula la carga axial y el momento nominal para una profundidad c."""
+    beta_1 = np.clip(0.85 - 0.05 * (fc0 - 280.0) / 70.0, 0.65, 0.85)
+    carga_hormigon, momento_hormigon = hormigon_whitney(
+        fc0,
+        bw,
+        d,
+        c,
+        beta_1,
+    )
 
-    As[:, 0] : coordenada de cada barra medida sobre el eje de análisis
-    As[:, 1] : área de cada barra
-    """
-    b1 = max(min(0.85, 0.85 - 0.05 * (fc0 - 280) / 70), 0.65)
+    deformacion_acero = e_cu * (c + As[:, 0] - d / 2.0) / c
+    esfuerzo_acero = acero_bilineal(deformacion_acero, fy, Es)
 
-    P_c, M_c = hormigon_whitney(fc0, bw, d, c, b1)
+    carga_acero = np.sum(esfuerzo_acero * As[:, 1])
+    momento_acero = np.sum(esfuerzo_acero * As[:, 1] * As[:, 0])
 
-    es = e_cu * (c + As[:, 0] - d / 2) / c
-    sigma_s = acero_bilineal(es, fy, Es)
-
-    P_s = np.sum(sigma_s * As[:, 1])
-    M_s = np.sum(sigma_s * As[:, 1] * As[:, 0])
-
-    P = P_c + P_s
-    M = M_c + M_s
-
-    return P, M, c
+    return (
+        carga_hormigon + carga_acero,
+        momento_hormigon + momento_acero,
+    )
 
 
 def compresion_pura(bw, d, As, fc0, fy):
-    """
-    Resistencia nominal a compresión pura.
-    """
-    Ag = bw * d
-    As_tot = np.sum(As[:, 1])
-
-    P0 = 0.85 * fc0 * (Ag - As_tot) + fy * As_tot
-
-    return P0
+    """Calcula la resistencia nominal a compresión pura."""
+    area_bruta = bw * d
+    area_acero = np.sum(As[:, 1])
+    return 0.85 * fc0 * (area_bruta - area_acero) + fy * area_acero
 
 
 def tension_pura(As, fy):
-    """
-    Resistencia nominal a tracción pura.
-    """
-    As_tot = np.sum(As[:, 1])
-
-    return -fy * As_tot
+    """Calcula la resistencia nominal a tracción pura."""
+    return -fy * np.sum(As[:, 1])
 
 
 def di(bw, d, As, fc0, e_cu, fy, Es, num_puntos_di):
-    """
-    Calcula el diagrama de interacción nominal.
-    """
-    def maxima_c(c):
+    """Calcula las series nominales del diagrama de interacción."""
+    def momento_para_c(c):
         return resultantes(bw, d, As, c, fc0, e_cu, fy, Es)[1]
 
-    c_max = root_scalar(maxima_c, bracket=[1e-6, 2 * d], method="brentq")
-    c_max = c_max.root
+    solucion = root_scalar(
+        momento_para_c,
+        bracket=[1e-6, 2.0 * d],
+        method="brentq",
+    )
+    profundidades = np.linspace(1e-6, solucion.root, num_puntos_di)
 
-    c = np.linspace(1e-6, c_max, num_puntos_di)
+    cargas = [tension_pura(As, fy)]
+    momentos = [0.0]
+    valores_c = [0.0]
 
-    c_val = [0.0]
-    P_val = [tension_pura(As, fy)]
-    M_val = [0.0]
+    for c in profundidades[1:]:
+        carga, momento = resultantes(
+            bw,
+            d,
+            As,
+            c,
+            fc0,
+            e_cu,
+            fy,
+            Es,
+        )
 
-    for ci in c[1:]:
-        Pi, Mi, ci = resultantes(bw, d, As, ci, fc0, e_cu, fy, Es)
+        cargas.append(carga)
+        momentos.append(momento)
+        valores_c.append(c)
 
-        c_val.append(ci)
-        P_val.append(Pi)
-        M_val.append(Mi)
-
-        if Mi <= 0:
+        if momento <= 0.0:
             break
 
     return (
-        np.array(P_val, dtype=float) / 1e3,
-        np.array(M_val, dtype=float) / 1e5,
-        np.array(c_val, dtype=float),
+        np.asarray(cargas, dtype=float) / 1e3,
+        np.asarray(momentos, dtype=float) / 1e5,
+        np.asarray(valores_c, dtype=float),
     )
 
 
 def factor_phi(As, d, e_cu, c, fy, Es):
-    """
-    Calcula phi a partir de la deformación del acero más traccionado.
-    """
+    """Calcula φ a partir de la deformación del acero más traccionado."""
     ey = fy / Es
     d_t = np.min(As[:, 0])
     c = np.asarray(c, dtype=float)
 
-    es_t = -e_cu * (c + d_t - d / 2) / np.maximum(c, 1e-9)
+    es_t = -e_cu * (c + d_t - d / 2.0) / np.maximum(c, 1e-9)
     es_t = np.maximum(es_t, 0.0)
 
-    phi = np.where(
+    return np.where(
         es_t <= ey,
         0.65,
         np.where(
@@ -164,8 +132,6 @@ def factor_phi(As, d, e_cu, c, fy, Es):
             0.65 + 0.25 * (es_t - ey) / 0.003,
         ),
     )
-
-    return phi
 
 
 def d_iteracion(
@@ -184,6 +150,7 @@ def d_iteracion(
     eje,
     num_puntos_di,
 ):
+    """Calcula las curvas con y sin φ y sus límites de compresión."""
     bw, d = prop_eje(b, h, eje)
 
     As = barras_columna(
@@ -210,21 +177,25 @@ def d_iteracion(
         num_puntos_di,
     )
 
-    P0 = compresion_pura(bw, d, As, fc0, fy) / 1000
     phi = factor_phi(As, d, e_cu, c, fy, Es)
+    P0 = compresion_pura(bw, d, As, fc0, fy) / 1e3
 
     Pn_max = 0.80 * P0
     phi_Pn_max = 0.65 * Pn_max
 
-    phi_P = np.minimum(phi * P, phi_Pn_max)
-    P = np.minimum(P, Pn_max)
-    phi_M = phi * M
+    return (
+        P,
+        M,
+        phi * P,
+        phi * M,
+        Pn_max,
+        phi_Pn_max,
+    )
 
-    return P, M, c, phi_P, phi_M
 
-
-def _f(datos, clave, default=None):
-    valor = datos.get(clave, default)
+def _f(datos, clave):
+    """Lee un dato numérico obligatorio desde un diccionario."""
+    valor = datos.get(clave)
 
     if valor is None or valor == "":
         raise ValueError(f"Falta el dato '{clave}'")
@@ -239,6 +210,7 @@ def calcular_series_di(
     eje,
     num_puntos_di,
 ):
+    """Construye las series necesarias para mostrar el diagrama."""
     fc0 = _f(datos_hormigon, "esfuerzo_fc")
     e_cu = _f(datos_hormigon, "def_max_sin_confinar")
 
@@ -256,9 +228,14 @@ def calcular_series_di(
     d_edge = _f(datos_seccion, "columna_diametro_borde") / 10.0
     d_corner = _f(datos_seccion, "columna_diametro_esquina") / 10.0
 
-    eje = eje.strip().lower()
-
-    P, M, c, phi_P, phi_M = d_iteracion(
+    (
+        P,
+        M,
+        phi_P,
+        phi_M,
+        Pn_max,
+        phi_Pn_max,
+    ) = d_iteracion(
         b,
         h,
         r,
@@ -271,15 +248,15 @@ def calcular_series_di(
         e_cu,
         fy,
         Es,
-        eje,
+        str(eje).strip().lower(),
         num_puntos_di,
     )
 
-    di_series = {
+    return {
         "sin_phi": (M, P),
         "con_phi": (phi_M, phi_P),
+        "limites_compresion": {
+            "sin_phi": float(Pn_max),
+            "con_phi": float(phi_Pn_max),
+        },
     }
-
-    di_matriz = np.column_stack([c, phi_M, phi_P, M, P])
-
-    return di_matriz, di_series

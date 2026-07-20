@@ -1,5 +1,7 @@
-from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -17,61 +19,87 @@ from PySide6.QtWidgets import (
 
 
 class CardFrame(QFrame):
-    """Tarjeta tipo ui_definir_fibras con compatibilidad setTitle()."""
+    """Tarjeta con un área interna para colocar controles."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.titulo = None
         self.contenido = None
 
-    def setTitle(self, texto):
-        if self.titulo is not None:
-            self.titulo.setText(texto)
 
-    def title(self):
-        return self.titulo.text() if self.titulo is not None else ""
+class Ui_mostrar_DI:
+    ANCHO_PANEL_IZQUIERDO = 350
+    ANCHO_TABLA = 320
+    ANCHO_BOTON_TABLA = 120
+    ALTO_BOTON_TABLA = 26
 
+    ALTO_TABLA_CONTROL = 120
+    ALTO_TABLA_MANUAL = 122
+    ALTO_FILA_TABLA = 28
+    ALTO_HEADER_HORIZONTAL = 36
 
-class Ui_mostrar_DI(object):
+    ANCHO_HEADER_VERTICAL = 100
+    ANCHO_COLUMNA_CONTROL = 55
+
+    ENCABEZADOS_RESUMEN = (
+        "φPn\n(T)",
+        "φMn\n(T-m)",
+        "Pn\n(T)",
+        "Mn\n(T-m)",
+    )
+
+    FILAS_RESUMEN = (
+        "Tracción máx.",
+        "Balanceado",
+        "Compresión máx.",
+    )
+
     def setupUi(self, mostrar_DI):
         if not mostrar_DI.objectName():
             mostrar_DI.setObjectName("mostrar_DI")
 
+        self._configurar_ventana(mostrar_DI)
+        self._crear_layout_principal(mostrar_DI)
+        self._crear_panel_izquierdo(mostrar_DI)
+        self._crear_panel_derecho(mostrar_DI)
+
+    def _configurar_ventana(self, mostrar_DI):
+        ruta_icono = (
+            Path(__file__).resolve().parent / "New folder" / "diagrama_interaccion.png"
+        )
+
+        mostrar_DI.setWindowTitle("Diagrama de Interacción")
+        mostrar_DI.setWindowIcon(QIcon(str(ruta_icono)))
         mostrar_DI.resize(1000, 500)
         mostrar_DI.setMinimumSize(QSize(1000, 500))
         mostrar_DI.setMaximumSize(QSize(1000, 500))
 
-        self.ancho_panel_izquierdo = 350
-        self.ancho_boton_tabla = 120
-        self.alto_boton_tabla = 26
-        self.ancho_tabla = 320
-        self.alto_tabla = 120
-        self.ancho_header_vertical = 140
-        self.ancho_columna_tabla = 90
-        self.alto_fila_tabla = 30
-        self.alto_header_horizontal = 30
-        self.tamano_seccion = 210
-
+    def _crear_layout_principal(self, mostrar_DI):
         self.layout_principal = QHBoxLayout(mostrar_DI)
         self.layout_principal.setObjectName("layout_principal")
-        self.layout_principal.setContentsMargins(12, 12, 12, 12)
+        self.layout_principal.setContentsMargins(14, 14, 14, 14)
         self.layout_principal.setSpacing(14)
 
+    def _crear_panel_izquierdo(self, mostrar_DI):
         self.panel_izquierdo = QWidget(mostrar_DI)
         self.panel_izquierdo.setObjectName("panel_izquierdo")
-        self.panel_izquierdo.setFixedWidth(self.ancho_panel_izquierdo)
+        self.panel_izquierdo.setFixedWidth(self.ANCHO_PANEL_IZQUIERDO)
 
         self.layout_panel_izquierdo = QVBoxLayout(self.panel_izquierdo)
         self.layout_panel_izquierdo.setObjectName("layout_panel_izquierdo")
         self.layout_panel_izquierdo.setContentsMargins(0, 0, 0, 0)
         self.layout_panel_izquierdo.setSpacing(10)
 
-        # ==========================================================
-        # TARJETA: PUNTOS DE CONTROL
-        # ==========================================================
+        self._crear_tarjeta_resumen()
+        self._crear_tarjeta_puntos_manuales()
+
+        self.layout_panel_izquierdo.addStretch()
+        self.layout_principal.addWidget(self.panel_izquierdo)
+
+    def _crear_tarjeta_resumen(self):
         self.groupBox_15 = self._crear_card(
             self.panel_izquierdo,
-            "Puntos de Control",
+            "Resumen de Puntos Clave",
             "groupBox_15",
             fixed_height=210,
         )
@@ -83,51 +111,32 @@ class Ui_mostrar_DI(object):
 
         self.tablePuntosControl = QTableWidget(self.groupBox_15.contenido)
         self.tablePuntosControl.setObjectName("tablePuntosControl")
-        self.tablePuntosControl.setColumnCount(2)
-        self.tablePuntosControl.setRowCount(3)
-        self.tablePuntosControl.setFixedSize(self.ancho_tabla, self.alto_tabla)
+        self.tablePuntosControl.setColumnCount(len(self.ENCABEZADOS_RESUMEN))
+        self.tablePuntosControl.setRowCount(len(self.FILAS_RESUMEN))
+        self.tablePuntosControl.setFixedSize(
+            self.ANCHO_TABLA,
+            self.ALTO_TABLA_CONTROL,
+        )
 
-        self.tablePuntosControl.setHorizontalHeaderItem(0, QTableWidgetItem())
-        self.tablePuntosControl.setHorizontalHeaderItem(1, QTableWidgetItem())
-        self.tablePuntosControl.setVerticalHeaderItem(0, QTableWidgetItem())
-        self.tablePuntosControl.setVerticalHeaderItem(1, QTableWidgetItem())
-        self.tablePuntosControl.setVerticalHeaderItem(2, QTableWidgetItem())
+        for columna, texto in enumerate(self.ENCABEZADOS_RESUMEN):
+            self.tablePuntosControl.setHorizontalHeaderItem(
+                columna,
+                QTableWidgetItem(texto),
+            )
 
-        for fila in range(3):
-            for columna in range(2):
-                item = QTableWidgetItem("")
+        for fila, texto in enumerate(self.FILAS_RESUMEN):
+            self.tablePuntosControl.setVerticalHeaderItem(
+                fila,
+                QTableWidgetItem(texto),
+            )
+
+            for columna in range(self.tablePuntosControl.columnCount()):
+                item = QTableWidgetItem()
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 self.tablePuntosControl.setItem(fila, columna, item)
 
-        self.tablePuntosControl.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.tablePuntosControl.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.tablePuntosControl.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.tablePuntosControl.setFrameShape(QFrame.Shape.NoFrame)
-        self.tablePuntosControl.setFrameShadow(QFrame.Shadow.Plain)
-        self.tablePuntosControl.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.tablePuntosControl.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.tablePuntosControl.setShowGrid(True)
-        self.tablePuntosControl.setSortingEnabled(False)
-        self.tablePuntosControl.setWordWrap(False)
-        self.tablePuntosControl.setCornerButtonEnabled(False)
-
-        self.tablePuntosControl.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-        self.tablePuntosControl.horizontalHeader().setSectionsMovable(False)
-        self.tablePuntosControl.horizontalHeader().setSectionsClickable(False)
-        self.tablePuntosControl.horizontalHeader().setStretchLastSection(False)
-        self.tablePuntosControl.horizontalHeader().setFixedHeight(self.alto_header_horizontal)
-
-        self.tablePuntosControl.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-        self.tablePuntosControl.verticalHeader().setSectionsMovable(False)
-        self.tablePuntosControl.verticalHeader().setSectionsClickable(False)
-        self.tablePuntosControl.verticalHeader().setStretchLastSection(False)
-        self.tablePuntosControl.verticalHeader().setFixedWidth(self.ancho_header_vertical)
-
-        self.tablePuntosControl.setColumnWidth(0, self.ancho_columna_tabla)
-        self.tablePuntosControl.setColumnWidth(1, self.ancho_columna_tabla)
-        for fila in range(3):
-            self.tablePuntosControl.setRowHeight(fila, self.alto_fila_tabla)
+        self._configurar_tabla_resumen()
 
         self.layout_puntos_control.addWidget(
             self.tablePuntosControl,
@@ -139,53 +148,200 @@ class Ui_mostrar_DI(object):
         self.layout_opciones.setContentsMargins(0, 0, 0, 0)
         self.layout_opciones.setSpacing(10)
 
-        self.btn_mostrar_tablaDI = QPushButton(self.groupBox_15.contenido)
+        self.btn_mostrar_tablaDI = QPushButton(
+            "Mostrar Tabla",
+            self.groupBox_15.contenido,
+        )
         self.btn_mostrar_tablaDI.setObjectName("btn_mostrar_tablaDI")
-        self.btn_mostrar_tablaDI.setFixedSize(self.ancho_boton_tabla, self.alto_boton_tabla)
+        self.btn_mostrar_tablaDI.setFixedSize(
+            self.ANCHO_BOTON_TABLA,
+            self.ALTO_BOTON_TABLA,
+        )
 
-        self.checkBox_conphi = QCheckBox(self.groupBox_15.contenido)
+        self.checkBox_conphi = QCheckBox(
+            "Con φ",
+            self.groupBox_15.contenido,
+        )
         self.checkBox_conphi.setObjectName("checkBox_conphi")
-        self.checkBox_sinphi = QCheckBox(self.groupBox_15.contenido)
+        self.checkBox_conphi.setChecked(True)
+
+        self.checkBox_sinphi = QCheckBox(
+            "Sin φ",
+            self.groupBox_15.contenido,
+        )
         self.checkBox_sinphi.setObjectName("checkBox_sinphi")
 
         self.layout_opciones.addWidget(self.btn_mostrar_tablaDI)
         self.layout_opciones.addStretch()
         self.layout_opciones.addWidget(self.checkBox_conphi)
         self.layout_opciones.addWidget(self.checkBox_sinphi)
-        self.layout_puntos_control.addLayout(self.layout_opciones)
 
+        self.layout_puntos_control.addLayout(self.layout_opciones)
         self.layout_panel_izquierdo.addWidget(self.groupBox_15)
 
-        # ==========================================================
-        # TARJETA: SECCIÓN
-        # ==========================================================
-        self.groupBox_16 = self._crear_card(
+    def _configurar_tabla_resumen(self):
+        tabla = self.tablePuntosControl
+        tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        tabla.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        tabla.setFrameShape(QFrame.Shape.NoFrame)
+        tabla.setFrameShadow(QFrame.Shadow.Plain)
+        tabla.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        tabla.setShowGrid(True)
+        tabla.setSortingEnabled(False)
+        tabla.setWordWrap(True)
+        tabla.setCornerButtonEnabled(False)
+
+        header_horizontal = tabla.horizontalHeader()
+        header_horizontal.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        header_horizontal.setSectionsMovable(False)
+        header_horizontal.setSectionsClickable(False)
+        header_horizontal.setStretchLastSection(False)
+        header_horizontal.setFixedHeight(self.ALTO_HEADER_HORIZONTAL)
+
+        header_vertical = tabla.verticalHeader()
+        header_vertical.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        header_vertical.setSectionsMovable(False)
+        header_vertical.setSectionsClickable(False)
+        header_vertical.setStretchLastSection(False)
+        header_vertical.setFixedWidth(self.ANCHO_HEADER_VERTICAL)
+
+        for columna in range(tabla.columnCount()):
+            tabla.setColumnWidth(columna, self.ANCHO_COLUMNA_CONTROL)
+
+        for fila in range(tabla.rowCount()):
+            tabla.setRowHeight(fila, self.ALTO_FILA_TABLA)
+
+    def _crear_tarjeta_puntos_manuales(self):
+        self.groupBox_puntos_manuales = self._crear_card(
             self.panel_izquierdo,
-            "Sección",
-            "groupBox_16",
+            "Ingreso Manual de Puntos",
+            "groupBox_puntos_manuales",
             fixed_height=245,
         )
 
-        self.layout_seccion = QVBoxLayout(self.groupBox_16.contenido)
-        self.layout_seccion.setObjectName("layout_seccion")
-        self.layout_seccion.setContentsMargins(10, 10, 10, 10)
-        self.layout_seccion.setSpacing(0)
+        self.layout_puntos_manuales = QVBoxLayout(
+            self.groupBox_puntos_manuales.contenido
+        )
+        self.layout_puntos_manuales.setObjectName("layout_puntos_manuales")
+        self.layout_puntos_manuales.setContentsMargins(10, 10, 10, 10)
+        self.layout_puntos_manuales.setSpacing(6)
 
-        self.cuadricula_seccionDI = QWidget(self.groupBox_16.contenido)
-        self.cuadricula_seccionDI.setObjectName("cuadricula_seccionDI")
-        self.cuadricula_seccionDI.setFixedSize(self.tamano_seccion, self.tamano_seccion)
-        self.layout_seccion.addWidget(
-            self.cuadricula_seccionDI,
+        self.tablePuntosManuales = QTableWidget(self.groupBox_puntos_manuales.contenido)
+        self.tablePuntosManuales.setObjectName("tablePuntosManuales")
+        self.tablePuntosManuales.setColumnCount(2)
+        self.tablePuntosManuales.setRowCount(4)
+        self.tablePuntosManuales.setFixedSize(
+            self.ANCHO_TABLA,
+            self.ALTO_TABLA_MANUAL,
+        )
+
+        self.tablePuntosManuales.setHorizontalHeaderItem(
+            0,
+            QTableWidgetItem("P (T)"),
+        )
+        self.tablePuntosManuales.setHorizontalHeaderItem(
+            1,
+            QTableWidgetItem("M (T-m)"),
+        )
+
+        for fila in range(self.tablePuntosManuales.rowCount()):
+            self.tablePuntosManuales.setVerticalHeaderItem(
+                fila,
+                QTableWidgetItem(str(fila + 1)),
+            )
+
+            for columna in range(self.tablePuntosManuales.columnCount()):
+                item = QTableWidgetItem()
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.tablePuntosManuales.setItem(fila, columna, item)
+
+        self._configurar_tabla_manual()
+
+        self.layout_puntos_manuales.addWidget(
+            self.tablePuntosManuales,
             alignment=Qt.AlignmentFlag.AlignCenter,
         )
 
-        self.layout_panel_izquierdo.addWidget(self.groupBox_16)
-        self.layout_panel_izquierdo.addStretch()
-        self.layout_principal.addWidget(self.panel_izquierdo)
+        self.layout_botones_edicion = QHBoxLayout()
+        self.layout_botones_edicion.setObjectName("layout_botones_edicion")
+        self.layout_botones_edicion.setContentsMargins(0, 0, 0, 0)
+        self.layout_botones_edicion.setSpacing(6)
 
-        # ==========================================================
-        # PANEL DERECHO: GRÁFICO
-        # ==========================================================
+        self.btn_agregar_punto = QPushButton(
+            "Agregar",
+            self.groupBox_puntos_manuales.contenido,
+        )
+        self.btn_agregar_punto.setObjectName("btn_agregar_punto")
+        self.btn_agregar_punto.setFixedHeight(self.ALTO_BOTON_TABLA)
+
+        self.btn_eliminar_punto = QPushButton(
+            "Eliminar",
+            self.groupBox_puntos_manuales.contenido,
+        )
+        self.btn_eliminar_punto.setObjectName("btn_eliminar_punto")
+        self.btn_eliminar_punto.setFixedHeight(self.ALTO_BOTON_TABLA)
+
+        self.btn_anadir_puntos_grafico = QPushButton(
+            "Actualizar puntos",
+            self.groupBox_puntos_manuales.contenido,
+        )
+        self.btn_anadir_puntos_grafico.setObjectName("btn_anadir_puntos_grafico")
+        self.btn_anadir_puntos_grafico.setFixedHeight(self.ALTO_BOTON_TABLA)
+
+        self.layout_botones_edicion.addWidget(self.btn_agregar_punto)
+        self.layout_botones_edicion.addWidget(self.btn_eliminar_punto)
+        self.layout_botones_edicion.addWidget(self.btn_anadir_puntos_grafico)
+        self.layout_puntos_manuales.addLayout(self.layout_botones_edicion)
+
+        self.layout_accion_manual = QHBoxLayout()
+        self.layout_accion_manual.setObjectName("layout_accion_manual")
+        self.layout_accion_manual.setContentsMargins(0, 0, 0, 0)
+        self.layout_accion_manual.setSpacing(8)
+
+        self.checkBox_puntos_manuales = QCheckBox(
+            "Mostrar/Ocultar puntos",
+            self.groupBox_puntos_manuales.contenido,
+        )
+        self.checkBox_puntos_manuales.setObjectName("checkBox_puntos_manuales")
+        self.checkBox_puntos_manuales.setChecked(True)
+
+        self.layout_accion_manual.addWidget(self.checkBox_puntos_manuales)
+        self.layout_accion_manual.addStretch()
+        self.layout_puntos_manuales.addLayout(self.layout_accion_manual)
+
+        self.layout_panel_izquierdo.addWidget(self.groupBox_puntos_manuales)
+
+    def _configurar_tabla_manual(self):
+        tabla = self.tablePuntosManuales
+        tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        tabla.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        tabla.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.SelectedClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed
+        )
+        tabla.setFrameShape(QFrame.Shape.NoFrame)
+        tabla.setFrameShadow(QFrame.Shadow.Plain)
+        tabla.setSortingEnabled(False)
+        tabla.setWordWrap(False)
+        tabla.setCornerButtonEnabled(False)
+
+        header_horizontal = tabla.horizontalHeader()
+        header_horizontal.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        header_horizontal.setSectionsMovable(False)
+        header_horizontal.setSectionsClickable(False)
+        header_horizontal.setFixedHeight(26)
+
+        header_vertical = tabla.verticalHeader()
+        header_vertical.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        header_vertical.setSectionsMovable(False)
+        header_vertical.setSectionsClickable(False)
+        header_vertical.setDefaultSectionSize(24)
+        header_vertical.setFixedWidth(30)
+
+    def _crear_panel_derecho(self, mostrar_DI):
         self.panel_derecho = QWidget(mostrar_DI)
         self.panel_derecho.setObjectName("panel_derecho")
 
@@ -214,18 +370,26 @@ class Ui_mostrar_DI(object):
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Expanding,
         )
+
+        self.layout_cuadricula_DI = QVBoxLayout(self.cuadricula_DI)
+        self.layout_cuadricula_DI.setObjectName("layout_cuadricula_DI")
+        self.layout_cuadricula_DI.setContentsMargins(0, 0, 0, 0)
+        self.layout_cuadricula_DI.setSpacing(0)
+
         self.layout_frame_grafica_DI.addWidget(self.cuadricula_DI, 1)
         self.layout_panel_derecho.addWidget(self.frame_grafica_DI, 1)
         self.layout_principal.addWidget(self.panel_derecho, 1)
 
-        self.retranslateUi(mostrar_DI)
-        QMetaObject.connectSlotsByName(mostrar_DI)
-
-    def _crear_card(self, parent, titulo, object_name, fixed_height=None):
+    @staticmethod
+    def _crear_card(parent, titulo, object_name, fixed_height=None):
         frame = CardFrame(parent)
         frame.setObjectName(object_name)
         frame.setFrameShape(QFrame.Shape.StyledPanel)
-        frame.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        frame.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Fixed,
+        )
+
         if fixed_height is not None:
             frame.setFixedHeight(fixed_height)
 
@@ -236,9 +400,10 @@ class Ui_mostrar_DI(object):
 
         label_titulo = QLabel(titulo, frame)
         label_titulo.setObjectName(f"titulo_{object_name}")
-        font = QFont()
-        font.setBold(True)
-        label_titulo.setFont(font)
+
+        fuente = QFont()
+        fuente.setBold(True)
+        label_titulo.setFont(fuente)
         label_titulo.setMinimumHeight(26)
         label_titulo.setMaximumHeight(26)
         label_titulo.setContentsMargins(10, 0, 10, 0)
@@ -246,44 +411,12 @@ class Ui_mostrar_DI(object):
 
         contenido = QWidget(frame)
         contenido.setObjectName(f"contenido_{object_name}")
-        contenido.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        contenido.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Fixed,
+        )
         layout.addWidget(contenido)
 
-        frame.contenido = contenido
         frame.titulo = label_titulo
+        frame.contenido = contenido
         return frame
-
-    def retranslateUi(self, mostrar_DI):
-        mostrar_DI.setWindowTitle(
-            QCoreApplication.translate("mostrar_DI", "Diagrama de Interacción", None)
-        )
-        self.groupBox_15.titulo.setText(
-            QCoreApplication.translate("mostrar_DI", "Puntos de Control", None)
-        )
-        self.tablePuntosControl.horizontalHeaderItem(0).setText(
-            QCoreApplication.translate("mostrar_DI", "φPn (T)", None)
-        )
-        self.tablePuntosControl.horizontalHeaderItem(1).setText(
-            QCoreApplication.translate("mostrar_DI", "φMn (T-m)", None)
-        )
-        self.tablePuntosControl.verticalHeaderItem(0).setText(
-            QCoreApplication.translate("mostrar_DI", "Máxima Tensión", None)
-        )
-        self.tablePuntosControl.verticalHeaderItem(1).setText(
-            QCoreApplication.translate("mostrar_DI", "Punto Balanceado", None)
-        )
-        self.tablePuntosControl.verticalHeaderItem(2).setText(
-            QCoreApplication.translate("mostrar_DI", "Máxima Compresión", None)
-        )
-        self.btn_mostrar_tablaDI.setText(
-            QCoreApplication.translate("mostrar_DI", "Mostrar Tabla", None)
-        )
-        self.checkBox_conphi.setText(
-            QCoreApplication.translate("mostrar_DI", "Con φ", None)
-        )
-        self.checkBox_sinphi.setText(
-            QCoreApplication.translate("mostrar_DI", "Sin φ", None)
-        )
-        self.groupBox_16.titulo.setText(
-            QCoreApplication.translate("mostrar_DI", "Sección", None)
-        )

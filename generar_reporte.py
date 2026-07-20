@@ -635,7 +635,7 @@ def construir_portada(story, datos, estilos, ruta_seccion):
     sec = datos.get('seccion', {})
 
     story.append(Spacer(1, 1.75 * cm))
-    story.append(par('MC ANALYSIS v1.0', estilos['TituloPortada']))
+    story.append(par('MocaPy v1.0', estilos['TituloPortada']))
     
     story.append(Spacer(1, 2.50 * cm))
     
@@ -1567,19 +1567,23 @@ def dibujar_seccion(datos, ruta_salida, portada=False):
         )
 
     def dibujar_llamada_rec(texto, offset_texto=1.5):
-        # punto de referencia en el borde del núcleo superior derecho
-        x_ref = x_core_max + de_med
-        y_ref = y_core_max - 0.12 * h
+        # punto de referencia en el borde exterior del estribo
+        x_ref0 = x_core_max + de_med
+        y_ref0 = y_core_max - 0.12 * h
 
-        x_text = x_max + 6.5
-        y_text = y_ref + 2.2
-        
+        x_ref1 = x_ref0 + r
+
+        x_ref2 = x_ref1 + 3.0
+
+        x_text = x_ref2 + 4.0
+        y_text = y_ref0 - 0.85
+
         # línea de cota con flechas
         ax.add_patch(
             patches.FancyArrowPatch(
-            (x_ref, y_ref),
-            (x_text, y_text),
-            arrowstyle="<-",
+            (x_ref0, y_ref0),
+            (x_ref1, y_ref0),
+            arrowstyle="<->",
             mutation_scale=16,
             linewidth=LW_COTAS,
             color=COLOR_COTAS,
@@ -1589,8 +1593,14 @@ def dibujar_seccion(datos, ruta_salida, portada=False):
             )
         )
 
+        # líneas de extensión
+        ax.plot([x_ref1, x_ref2], [y_ref0, y_ref0], color=COLOR_COTAS, linewidth=LW_COTAS, zorder=30)
+        ax.plot([x_ref0, x_ref0], [y_ref0 - 1.2, y_ref0 + 1.2], color=COLOR_COTAS, linewidth=LW_COTAS, zorder=30)
+        ax.plot([x_ref1, x_ref1], [y_ref0 - 1.2, y_ref0 + 1.2], color=COLOR_COTAS, linewidth=LW_COTAS, zorder=30)
+
         ax.text(
-            x_text + offset_texto, y_text,
+            x_text + offset_texto,
+            y_text,
             texto,
             ha='center', va='bottom',
             fontsize=FS_COTAS, color=COLOR_COTAS, fontstyle='italic'

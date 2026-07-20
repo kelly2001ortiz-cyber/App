@@ -1,5 +1,6 @@
 from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont
+from pathlib import Path
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -19,6 +20,9 @@ class Ui_material_hormigon(object):
     def setupUi(self, material_hormigon):
         if not material_hormigon.objectName():
             material_hormigon.setObjectName("material_hormigon")
+
+        ruta_icono = Path(__file__).resolve().parent / "New folder" / "material_hormigon.png"
+        material_hormigon.setWindowIcon(QIcon(str(ruta_icono)))
 
         material_hormigon.resize(430, 410)
         material_hormigon.setMinimumSize(QSize(430, 410))

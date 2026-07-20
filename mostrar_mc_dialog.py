@@ -35,7 +35,6 @@ class CustomToolbar(NavigationToolbar2QT):
         ("Save", "Save the figure", "filesave", "save_figure"),
     ]
 
-
 class VentanaMostrarParametrosMC(QDialog):
     FILAS = [
         ("Rigidez inicial, Ki (T-m²)", "Rigidez"),
@@ -188,9 +187,8 @@ class VentanaMostrarParametrosMC(QDialog):
 
         return item
 
-
 class VentanaMostrarMC(QDialog):
-    TEXTO_DEFAULT = "Desplaza el mouse sobre la curva para ver coordenadas."
+    TEXTO_DEFAULT = " "
 
     MARGENES_FIGURA = {
         "left": 0.10,
@@ -233,29 +231,32 @@ class VentanaMostrarMC(QDialog):
         self._parametros = mc_parametros or {}
         self._tipo_seccion = (tipo_seccion or "").strip().lower()
 
+        # ------------------------------------------------------------------
+        # ESTADO INTERNO
+        # ------------------------------------------------------------------
         self._cerrando = False
+        self._cid_motion = None
+        self._cid_release = None
+        self._cid_draw = None
+        self._cid_leave_axes = None
+        self._cid_leave_figure = None
+        self._groupos = []
+
+        self.highlight_ms = 7.5
+        self.pix_tol = 10.0
+        self.highlight_artist = None
 
         self.figure = None
         self.canvas = None
         self.ax = None
         self.toolbar = None
-        self.marker = None
+        self.label = None
         self.lbl_coordenadas = None
-
-        self._cid_motion = None
-        self._cid_release = None
-        self._cid_draw = None
-
-        self._background = None
-        self._blit_activo = False
-
-        self._hover_key = None
-        self._ultimo_pixel = None
-        self._ultimo_texto_coord = ""
 
         self.x_hover = np.empty(0, dtype=float)
         self.y_hover = np.empty(0, dtype=float)
-        self.px_hover = np.empty((0, 2), dtype=float)
+        self._curvas_mc = np.empty((0, 2), dtype=float)
+        self._curvas_mc_px = np.empty((0, 2), dtype=float)
 
         self._visor_seccion = None
         self._seccion_widget = None
@@ -331,48 +332,48 @@ class VentanaMostrarMC(QDialog):
         layout.addWidget(self.toolbar)
         layout.addWidget(self.canvas)
 
-        self.lbl_coordenadas = QLabel(self.TEXTO_DEFAULT)
-        self.lbl_coordenadas.setObjectName("lbl_coordenadas_mc")
-        self.lbl_coordenadas.setStyleSheet("font-size: 14px;")
-        self.lbl_coordenadas.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.label = QLabel(" ", self)
+        self.label.setObjectName("lbl_coordenadas_mc")
+        self.label.setFixedHeight(24)
+        self.label.setStyleSheet("font-size: 14px;")
+        self.label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
 
-        layout.addWidget(self.lbl_coordenadas)
+        self.lbl_coordenadas = self.label
+        layout.addWidget(self.label)
 
         self.ax = self.figure.add_subplot(111)
-        self._crear_marker()
-
-    def _crear_marker(self):
-        self.marker, = self.ax.plot(
-            [],
-            [],
-            "ro",
-            markersize=5,
-            visible=False,
-            animated=True,
-            zorder=20,
-        )
 
     def _actualizar_grafica(self):
-        if self._cerrando:
+        if self._cerrando or self.ax is None:
             return
 
         self.ax.clear()
         self.figure.subplots_adjust(**self.MARGENES_FIGURA)
 
-        self._hover_key = None
-        self._ultimo_pixel = None
-        self._background = None
-        self._blit_activo = False
-
+        self._groupos = []
+        self.highlight_artist = None
         self.x_hover = np.empty(0, dtype=float)
         self.y_hover = np.empty(0, dtype=float)
-        self.px_hover = np.empty((0, 2), dtype=float)
+        self._curvas_mc = np.empty((0, 2), dtype=float)
+        self._curvas_mc_px = np.empty((0, 2), dtype=float)
+
+        puntos_curvas = []
 
         for clave in self._modelos_activos(self._series):
             x, y = self._series[clave]
 
             x = np.asarray(x, dtype=float)
             y = np.asarray(y, dtype=float)
+
+            mascara = np.isfinite(x) & np.isfinite(y)
+            x = x[mascara]
+            y = y[mascara]
+
+            if len(x) == 0:
+                continue
 
             self.ax.plot(
                 x,
@@ -382,8 +383,14 @@ class VentanaMostrarMC(QDialog):
                 linewidth=1.7,
             )
 
+            puntos_curvas.append(np.column_stack((x, y)))
             self.x_hover = np.concatenate((self.x_hover, x))
             self.y_hover = np.concatenate((self.y_hover, y))
+
+        if puntos_curvas:
+            self._curvas_mc = np.vstack(puntos_curvas)
+        else:
+            self._curvas_mc = np.empty((0, 2), dtype=float)
 
         self._formatear_ejes()
         self._fijar_limites_grafica()
@@ -391,9 +398,7 @@ class VentanaMostrarMC(QDialog):
         if len(self.x_hover):
             self.ax.legend(fontsize=9, loc="best", frameon=True)
 
-        self._crear_marker()
-        self.limpiar_marker(redibujar=False)
-
+        self.limpiar_coordenadas()
         self.canvas.draw_idle()
 
     def _formatear_ejes(self):
@@ -461,6 +466,16 @@ class VentanaMostrarMC(QDialog):
             self._on_draw,
         )
 
+        self._cid_leave_axes = self.canvas.mpl_connect(
+            "axes_leave_event",
+            self.limpiar_coordenadas,
+        )
+
+        self._cid_leave_figure = self.canvas.mpl_connect(
+            "figure_leave_event",
+            self.limpiar_coordenadas,
+        )
+
         self.ui.checkBox_2.toggled.connect(self._actualizar_grafica)
         self.ui.checkBox_3.toggled.connect(self._actualizar_grafica)
         self.ui.checkBox_4.toggled.connect(self._actualizar_grafica)
@@ -468,125 +483,133 @@ class VentanaMostrarMC(QDialog):
         self.ui.btn_mostrar_tablaMC.clicked.connect(self.mostrar_tabla)
         self.ui.btn_mostrar_parmetros.clicked.connect(self.mostrar_parametros)
 
+    # -------------------------------------------------------------------------
+    # EVENTO DRAW
+    # -------------------------------------------------------------------------
     def _on_draw(self, event=None):
-        if self._cerrando:
+        if self._cerrando or self.ax is None:
             return
 
-        if len(self.x_hover):
-            puntos = np.column_stack((self.x_hover, self.y_hover))
-            self.px_hover = self.ax.transData.transform(puntos)
-        else:
-            self.px_hover = np.empty((0, 2), dtype=float)
+        trans = self.ax.transData.transform
 
-        try:
-            self._background = self.canvas.copy_from_bbox(self.ax.bbox)
-            self._blit_activo = True
+        self._groupos = []
 
-        except Exception:
-            self._background = None
-            self._blit_activo = False
+        group_names = [
+            ("_curvas_mc", "_curvas_mc_px"),
+        ]
 
-    def _redibujar_marker_blit(self):
-        if (
-            self._cerrando
-            or not self._blit_activo
-            or self._background is None
-        ):
-            self.canvas.draw_idle()
-            return
+        for real_name, px_name in group_names:
+            real_pts = getattr(self, real_name, None)
 
-        try:
-            self.canvas.restore_region(self._background)
+            if real_pts is None:
+                px_pts = np.empty((0, 2))
+                setattr(self, px_name, px_pts)
+                continue
 
-            if self.marker.get_visible():
-                self.ax.draw_artist(self.marker)
+            if real_pts.size:
+                px_pts = trans(real_pts)
+                self._groupos.append((px_pts, real_pts))
+            else:
+                px_pts = np.empty((0, 2))
 
-            self.canvas.blit(self.ax.bbox)
-            self.canvas.flush_events()
-
-        except Exception:
-            self._background = None
-            self._blit_activo = False
-            self.canvas.draw_idle()
+            setattr(self, px_name, px_pts)
 
     # -------------------------------------------------------------------------
-    # HOVER SOLO MC
+    # MOVIMIENTO DEL MOUSE
     # -------------------------------------------------------------------------
     def on_mouse_move(self, event):
+        if self._cerrando or self.ax is None:
+            return
+
+        if not (event.inaxes and event.x is not None and event.y is not None):
+            self.label.setText(" ")
+            self.remove_highlight()
+            return
+
+        def nearest(px_pts):
+            if len(px_pts) == 0:
+                return None
+
+            d = np.hypot(px_pts[:, 0] - event.x, px_pts[:, 1] - event.y)
+            i = d.argmin()
+
+            return i, d[i]
+
+        best_p = None
+        best_d = None
+
+        for px_pts, real_pts in self._groupos:
+            result = nearest(px_pts)
+
+            if result is None:
+                continue
+
+            i, d = result
+
+            if i is not None and d <= self.pix_tol:
+                if best_d is None or d < best_d:
+                    best_d = d
+                    best_p = tuple(real_pts[i])
+
+        if best_p is not None:
+            self.add_highlight(best_p)
+            self.label.setText(
+                f"Φ = {best_p[0]:.5f} 1/m     M = {best_p[1]:.2f} Ton-m"
+            )
+
+        else:
+            self.remove_highlight()
+
+            if event.xdata is not None and event.ydata is not None:
+                self.label.setText(
+                    f"Φ = {event.xdata:.5f} 1/m     M = {event.ydata:.2f} Ton-m"
+                )
+            else:
+                self.label.setText(" ")
+
+    def limpiar_coordenadas(self, event=None):
         if self._cerrando:
             return
 
-        if (
-            getattr(self.toolbar, "mode", "")
-            or event.inaxes != self.ax
-            or event.x is None
-            or event.y is None
-            or event.xdata is None
-            or event.ydata is None
-            or len(self.px_hover) == 0
-        ):
-            self._ultimo_pixel = None
-            self.limpiar_marker(redibujar=True)
+        if self.label is not None:
+            self.label.setText(" ")
+
+        self.remove_highlight()
+
+    # -------------------------------------------------------------------------
+    # RESALTADO
+    # -------------------------------------------------------------------------
+    def add_highlight(self, p):
+        if self._cerrando or self.ax is None:
             return
 
-        pixel_actual = (int(event.x), int(event.y))
+        if self.highlight_artist is None:
+            artist, = self.ax.plot(
+                p[0],
+                p[1],
+                marker="o",
+                ms=self.highlight_ms,
+                mfc="red",
+                mec="red",
+                mew=0.5,
+                alpha=0.8,
+                zorder=21,
+            )
+            self.highlight_artist = artist
 
-        if self._ultimo_pixel is not None:
-            dx = pixel_actual[0] - self._ultimo_pixel[0]
-            dy = pixel_actual[1] - self._ultimo_pixel[1]
+        else:
+            self.highlight_artist.set_data([p[0]], [p[1]])
+            self.highlight_artist.set_visible(True)
 
-            if dx * dx + dy * dy < 4:
-                return
+        self.canvas.draw_idle()
 
-        self._ultimo_pixel = pixel_actual
-
-        dx = self.px_hover[:, 0] - event.x
-        dy = self.px_hover[:, 1] - event.y
-        d2 = dx * dx + dy * dy
-
-        idx = int(np.argmin(d2))
-
-        if d2[idx] > 12.0 * 12.0:
-            self.limpiar_marker(redibujar=True)
+    def remove_highlight(self):
+        if self._cerrando or self.ax is None:
             return
 
-        if idx == self._hover_key:
-            return
-
-        x = float(self.x_hover[idx])
-        y = float(self.y_hover[idx])
-
-        self._hover_key = idx
-        self.marker.set_data([x], [y])
-        self.marker.set_visible(True)
-
-        texto = f"Φ = {x:.5f} 1/m     M = {y:.2f} Ton-m"
-
-        if texto != self._ultimo_texto_coord:
-            self.lbl_coordenadas.setText(texto)
-            self._ultimo_texto_coord = texto
-
-        self._redibujar_marker_blit()
-
-    def limpiar_marker(self, redibujar=True):
-        if self.marker is None:
-            return
-
-        if not self.marker.get_visible() and self._hover_key is None:
-            return
-
-        self.marker.set_data([], [])
-        self.marker.set_visible(False)
-
-        self._hover_key = None
-        self._ultimo_pixel = None
-
-        if self._ultimo_texto_coord != self.TEXTO_DEFAULT:
-            self.lbl_coordenadas.setText(self.TEXTO_DEFAULT)
-            self._ultimo_texto_coord = self.TEXTO_DEFAULT
-
-        if redibujar:
-            self._redibujar_marker_blit()
+        if self.highlight_artist is not None and self.highlight_artist.get_visible():
+            self.highlight_artist.set_visible(False)
+            self.canvas.draw_idle()
 
     # -------------------------------------------------------------------------
     # SECCIÓN COMO REFERENCIA VISUAL
@@ -710,7 +733,7 @@ class VentanaMostrarMC(QDialog):
             QTimer.singleShot(0, self._desactivar_herramienta_toolbar)
 
     def _desactivar_herramienta_toolbar(self):
-        if self._cerrando:
+        if self._cerrando or self.toolbar is None:
             return
 
         modo = str(getattr(self.toolbar, "mode", "")).lower()
@@ -721,8 +744,6 @@ class VentanaMostrarMC(QDialog):
         elif "zoom" in modo:
             self.toolbar.zoom()
 
-        self._background = None
-        self._blit_activo = False
         self.canvas.draw_idle()
 
     # -------------------------------------------------------------------------
@@ -757,12 +778,32 @@ class VentanaMostrarMC(QDialog):
 
         self._cerrando = True
 
-        for cid in (self._cid_motion, self._cid_release, self._cid_draw):
-            if cid is not None and self.canvas is not None:
-                self.canvas.mpl_disconnect(cid)
+        if getattr(self, "canvas", None) is not None:
+            try:
+                if self._cid_motion is not None:
+                    self.canvas.mpl_disconnect(self._cid_motion)
 
-        self._background = None
-        self._blit_activo = False
+                if self._cid_release is not None:
+                    self.canvas.mpl_disconnect(self._cid_release)
+
+                if self._cid_draw is not None:
+                    self.canvas.mpl_disconnect(self._cid_draw)
+
+                if self._cid_leave_axes is not None:
+                    self.canvas.mpl_disconnect(self._cid_leave_axes)
+
+                if self._cid_leave_figure is not None:
+                    self.canvas.mpl_disconnect(self._cid_leave_figure)
+
+            except Exception:
+                pass
+
+        self._cid_motion = None
+        self._cid_release = None
+        self._cid_draw = None
+        self._cid_leave_axes = None
+        self._cid_leave_figure = None
+        self._groupos = []
 
         if self._seccion_widget is not None and hasattr(
             self._seccion_widget,
@@ -771,9 +812,12 @@ class VentanaMostrarMC(QDialog):
             self._seccion_widget.liberar_figura()
 
         if self.figure is not None:
-            self.figure.clear()
+            try:
+                self.figure.clear()
+            except Exception:
+                pass
 
-        self.marker = None
+        self.highlight_artist = None
         self.ax = None
         self.figure = None
         self._seccion_widget = None

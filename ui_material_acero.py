@@ -1,5 +1,6 @@
 from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont
+from pathlib import Path
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -17,6 +18,9 @@ class Ui_material_acero(object):
     def setupUi(self, material_acero):
         if not material_acero.objectName():
             material_acero.setObjectName("material_acero")
+
+        ruta_icono = Path(__file__).resolve().parent / "New folder" / "material_acero.png"
+        material_acero.setWindowIcon(QIcon(str(ruta_icono)))
 
         material_acero.resize(430, 410)
         material_acero.setMinimumSize(QSize(430, 410))

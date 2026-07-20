@@ -36,8 +36,9 @@ class Ui_exportar_reporte(object):
         exportar_reporte.resize(self.ANCHO_VENTANA, self.ALTO_VENTANA)
         exportar_reporte.setMinimumSize(QSize(self.ANCHO_VENTANA, self.ALTO_VENTANA))
         exportar_reporte.setMaximumSize(QSize(self.ANCHO_VENTANA, self.ALTO_VENTANA))
+        
         exportar_reporte.setModal(True)
-        exportar_reporte.setWindowIcon(QIcon("New folder/pdf.png"))
+        exportar_reporte.setWindowIcon(QIcon("New folder/exportar_reporte_pdf_alt.png"))
 
         self.layout_principal = QVBoxLayout(exportar_reporte)
         self.layout_principal.setObjectName("layout_principal")

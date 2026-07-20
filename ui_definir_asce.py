@@ -1,5 +1,6 @@
 from PySide6.QtCore import QCoreApplication, QMetaObject, QSize, Qt
-from PySide6.QtGui import QFont
+from pathlib import Path
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -36,6 +37,9 @@ class Ui_definir_asce(object):
         if not definir_asce.objectName():
             definir_asce.setObjectName("definir_asce")
 
+        ruta_icono = Path(__file__).resolve().parent / "New folder" / "asce_sei_41.png"
+        definir_asce.setWindowIcon(QIcon(str(ruta_icono)))
+
         definir_asce.resize(1000, 500)
         definir_asce.setMinimumSize(QSize(1000, 500))
         definir_asce.setMaximumSize(QSize(1000, 500))
@@ -54,7 +58,7 @@ class Ui_definir_asce(object):
 
         self.layout_principal = QHBoxLayout(definir_asce)
         self.layout_principal.setObjectName("layout_principal")
-        self.layout_principal.setContentsMargins(12, 12, 12, 12)
+        self.layout_principal.setContentsMargins(14, 14, 14, 14)
         self.layout_principal.setSpacing(14)
 
         self.panel_izquierdo = QWidget(definir_asce)
